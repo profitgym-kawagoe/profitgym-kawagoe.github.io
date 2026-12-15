@@ -14,10 +14,18 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>
   html, body { margin: 0; height: 100%; background: #1E2D4F; }
-  iframe { border: 0; width: 100%; height: 100%; display: block; background: #F7F0E6; }
+  body { display: flex; flex-direction: column; }
+  iframe { border: 0; width: 100%; flex: 1 1 auto; display: block; background: #F7F0E6; }
   .msg { color: #fff; font-family: "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; text-align: center; padding: 30vh 24px 0; line-height: 1.8; }
   .msg b { font-size: 22px; letter-spacing: .04em; }
   .msg b span { color: #F26D50; }
+  /* 通知をオンにする帯 */
+  .bell { display: none; align-items: center; gap: 8px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
+    background: #FFF3EF; border-bottom: 2px solid #F26D50; font-family: "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; font-size: 14px; color: #1E2D4F; }
+  .bell b { flex: 1 1 auto; line-height: 1.4; }
+  .bell button { font: inherit; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .bell .on { background: #F26D50; color: #fff; font-weight: 700; }
+  .bell .x { background: transparent; color: #888; padding: 8px 6px; }
 </style>
 </head>
 <body>
@@ -25,10 +33,14 @@
   PROFIT GYM マイページの入口（2026-12-16）
   ・中身は予約システム（Google Apps Script）のマイページ。ここはアイコンと名前を付けるための「入口」だけ
   ・?me=お客様のキー で開く。キーはこのスマホに覚えておくので、2回目からは ?me なしでも開ける
+  ・通知：上の帯の「オンにする」で、トレーナーのアドバイスが届いたらスマホに通知（送るのは秘書LINEの appPush）
+    iPhoneは「ホーム画面に追加」したアプリから開いたときだけ通知を使える（Appleの決まり）
 -->
+<div class="bell" id="bell"><b>🔔 トレーナーのアドバイスが届いたら、スマホにお知らせします</b><button class="on" id="bellOn" type="button">オンにする</button><button class="x" id="bellX" type="button" aria-label="閉じる">✕</button></div>
 <script>
   var EXEC = 'https://script.google.com/macros/s/AKfycbxa5GHsLhOJRnqOsKDK8nzxXEql3GiMPfJLj3y37NVdF-q4TDbHvpWFsIuR8D5yoteKtQ/exec';
-  var SAVE = 'profitgym_me';
+  var PUSH_KEY = 'BH_QAt1-EBEnHC-bmTGdHnc9X4LkjAxuytBnZuuvk-5360lRjW-PkX6HIhZvePbirmI2C2C5JP-HZyrDzU3mE2o'; // 通知の公開鍵（秘書LINEの setupAppPush で作ったもの。公開してよい）
+  var SAVE = 'profitgym_me', PUSH = 'profitgym_push';
   var me = new URLSearchParams(location.search).get('me');
   try {
     if (me) localStorage.setItem(SAVE, me);
@@ -40,9 +52,60 @@
     f.allow = 'clipboard-write';
     f.title = 'PROFIT GYM マイページ';
     document.body.appendChild(f);
+    setupBell();
   } else {
     document.body.innerHTML = '<div class="msg"><b>PROFIT <span>GYM</span></b><br><br>'
       + 'このページは会員様専用です。<br>ジムでトレーナーが見せるQRコードを、<br>スマホのカメラで読み取ってください。</div>';
+  }
+
+  // ---- 通知 ----
+  function keyBytes(s) {
+    var b = atob((s + '===='.slice(s.length % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    var a = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+    return a;
+  }
+  function tellServer(ep) {
+    // 宛先を予約システムに覚えてもらう（返事は読まない）
+    return fetch(EXEC + '?me=' + encodeURIComponent(me) + '&sub=' + encodeURIComponent(ep), { mode: 'no-cors' });
+  }
+  function setupBell() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return; // iPhoneでホーム画面に追加していないとき等
+    var bell = document.getElementById('bell');
+    var state = ''; try { state = localStorage.getItem(PUSH) || ''; } catch (e) {}
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) {
+        if (sub && Notification.permission === 'granted') {
+          // オン済み：1日1回、宛先を知らせ直す（見本に戻した・機種変更などに備えて）
+          var today = new Date().toDateString();
+          if (state !== 'on:' + today) tellServer(sub.endpoint).then(function () { try { localStorage.setItem(PUSH, 'on:' + today); } catch (e) {} });
+          return;
+        }
+        if (Notification.permission === 'denied') return;
+        if (/^later:/.test(state) && Date.now() - Number(state.slice(6)) < 3 * 86400000) return; // 「✕」から3日は出さない
+        bell.style.display = 'flex';
+        document.getElementById('bellX').onclick = function () {
+          bell.style.display = 'none';
+          try { localStorage.setItem(PUSH, 'later:' + Date.now()); } catch (e) {}
+        };
+        document.getElementById('bellOn').onclick = function () {
+          var btn = this; btn.disabled = true; btn.textContent = '設定中…';
+          Notification.requestPermission().then(function (p) {
+            if (p !== 'granted') throw new Error('許可されませんでした');
+            return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUSH_KEY) });
+          }).then(function (s) {
+            return tellServer(s.endpoint);
+          }).then(function () {
+            try { localStorage.setItem(PUSH, 'on:' + new Date().toDateString()); } catch (e) {}
+            bell.innerHTML = '<b>✅ 通知をオンにしました。アドバイスが届いたらお知らせします</b>';
+            setTimeout(function () { bell.style.display = 'none'; }, 3000);
+          }).catch(function () {
+            bell.innerHTML = '<b>通知をオンにできませんでした。スマホの設定で PROFIT GYM の通知を「許可」にしてください</b>';
+            setTimeout(function () { bell.style.display = 'none'; }, 6000);
+          });
+        };
+      });
+    }).catch(function () {});
   }
 </script>
 </body>
