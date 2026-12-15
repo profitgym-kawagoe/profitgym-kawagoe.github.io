@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PROFIT GYM</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PROFIT GYM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#1E2D4F">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #1E2D4F; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; background: #F7F0E6; }
+  .msg { color: #fff; font-family: "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; text-align: center; padding: 30vh 24px 0; line-height: 1.8; }
+  .msg b { font-size: 22px; letter-spacing: .04em; }
+  .msg b span { color: #F26D50; }
+</style>
+</head>
+<body>
+<!--
+  PROFIT GYM マイページの入口（2026-12-16）
+  ・中身は予約システム（Google Apps Script）のマイページ。ここはアイコンと名前を付けるための「入口」だけ
+  ・?me=お客様のキー で開く。キーはこのスマホに覚えておくので、2回目からは ?me なしでも開ける
+-->
+<script>
+  var EXEC = 'https://script.google.com/macros/s/AKfycbxa5GHsLhOJRnqOsKDK8nzxXEql3GiMPfJLj3y37NVdF-q4TDbHvpWFsIuR8D5yoteKtQ/exec';
+  var SAVE = 'profitgym_me';
+  var me = new URLSearchParams(location.search).get('me');
+  try {
+    if (me) localStorage.setItem(SAVE, me);
+    else me = localStorage.getItem(SAVE);
+  } catch (e) {}
+  if (me && /^[A-Za-z0-9]+$/.test(me)) {
+    var f = document.createElement('iframe');
+    f.src = EXEC + '?me=' + encodeURIComponent(me);
+    f.allow = 'clipboard-write';
+    f.title = 'PROFIT GYM マイページ';
+    document.body.appendChild(f);
+  } else {
+    document.body.innerHTML = '<div class="msg"><b>PROFIT <span>GYM</span></b><br><br>'
+      + 'このページは会員様専用です。<br>ジムでトレーナーが見せるQRコードを、<br>スマホのカメラで読み取ってください。</div>';
+  }
+</script>
+</body>
+</html>
