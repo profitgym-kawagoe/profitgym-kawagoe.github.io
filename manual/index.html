@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>使い方 | PROFIT GYM アプリ</title>
+<style>
+  :root { --navy:#1e2a4b; --coral:#f26d50; --red:#e53935; --bg:#f6efe6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP","Meiryo",sans-serif; background:var(--bg); color:#222; line-height:1.6; }
+  header { background:var(--navy); color:#fff; padding:14px 16px; position:sticky; top:0; z-index:5; }
+  header b { font-size:20px; letter-spacing:.5px; } header b span { color:var(--coral); }
+  header div { font-size:13px; opacity:.85; }
+  nav { display:flex; gap:6px; padding:10px 12px; overflow-x:auto; background:#fff; position:sticky; top:62px; z-index:4; border-bottom:1px solid #e5ddd2; }
+  nav a { flex:none; padding:8px 14px; border-radius:20px; background:var(--bg); color:var(--navy); font-weight:bold; text-decoration:none; font-size:14px; }
+  main { max-width:520px; margin:0 auto; padding:12px; }
+  h2 { margin:28px 4px 6px; font-size:21px; color:var(--navy); scroll-margin-top:120px; }
+  .who { margin:0 4px 10px; font-size:13px; color:#666; }
+  .card { background:#fff; border-radius:14px; padding:14px; margin:12px 0; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .card h3 { margin:0 0 10px; font-size:17px; color:var(--navy); }
+  .card img { width:100%; border-radius:10px; border:1px solid #ddd; display:block; }
+  ol.steps { list-style:none; padding:0; margin:12px 0 0; }
+  ol.steps li { display:flex; gap:10px; align-items:flex-start; margin:8px 0; font-size:16px; }
+  ol.steps li i { flex:none; width:26px; height:26px; border-radius:50%; background:var(--red); color:#fff; font-style:normal; font-weight:bold; text-align:center; line-height:26px; font-size:15px; }
+  .tip { margin-top:10px; background:#fff7e0; border-radius:8px; padding:8px 10px; font-size:14px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td { border-top:1px solid #eee; padding:8px 4px; vertical-align:top; } td:first-child { font-weight:bold; width:42%; color:var(--navy); }
+  details { font-size:13px; color:#555; } summary { cursor:pointer; font-weight:bold; }
+  footer { text-align:center; font-size:12px; color:#888; padding:24px 0 40px; }
+</style>
+</head>
+<body>
+<header><b>PROFIT <span>GYM</span></b><div>アプリの使い方(見るだけで分かる版)</div></header>
+<nav>
+  <a href="#yoyaku">お客様の予約</a>
+  <a href="#mypage">マイページ</a>
+  <a href="#trainer">トレーナー</a>
+  <a href="#kiroku">記録とアドバイス</a>
+  <a href="#komatta">困ったとき</a>
+</nav>
+<main>
+
+<!-- ============ お客様の予約 ============ -->
+<h2 id="yoyaku">お客様の予約</h2>
+<p class="who">お客様が使う画面です。お客様に聞かれたら、この絵を見せてください。</p>
+
+<div class="card">
+  <h3>予約する(1)</h3>
+  <img src="img/b1.jpg" alt="予約の画面">
+  <ol class="steps">
+    <li><i>1</i>メニューを選ぶ</li>
+    <li><i>2</i>日にちを押す(○=空き ×=満員)</li>
+    <li><i>3</i>時間を押す</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>予約する(2)</h3>
+  <img src="img/b2.jpg" alt="名前と電話の画面">
+  <ol class="steps">
+    <li><i>1</i>お名前</li>
+    <li><i>2</i>電話番号</li>
+    <li><i>3</i>「予約する」を押して完了</li>
+  </ol>
+  <div class="tip">予約は前日22時まで。当日はお店のLINEで受けます。</div>
+</div>
+
+<div class="card">
+  <h3>空いていない・変えたいとき</h3>
+  <img src="img/b3.jpg" alt="下のリンク">
+  <ol class="steps">
+    <li><i>1</i>空いていない → キャンセル待ちに登録</li>
+    <li><i>2</i>変更・キャンセル → ここを押す</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>変更・キャンセル</h3>
+  <img src="img/b4.jpg" alt="変更・キャンセルの画面">
+  <ol class="steps">
+    <li><i>1</i>予約したお名前と電話番号</li>
+    <li><i>2</i>「予約を探す」→ 日時を変える / キャンセル</li>
+  </ol>
+  <div class="tip">前日22時を過ぎたら、お客様は変えられません。LINEで受けてトレーナーが直します。</div>
+</div>
+
+<div class="card">
+  <h3>キャンセル待ち</h3>
+  <img src="img/b5.jpg" alt="キャンセル待ちの画面">
+  <ol class="steps">
+    <li><i>1</i>日にちと時間</li>
+    <li><i>2</i>お名前と電話番号</li>
+    <li><i>3</i>「キャンセル待ちに登録する」</li>
+  </ol>
+</div>
+
+<!-- ============ マイページ ============ -->
+<h2 id="mypage">お客様のマイページ</h2>
+<p class="who">会員さんの記録アプリです。はじめての方には、お店でQRを読んでもらいます(下の「記録とアドバイス」の1枚目)。</p>
+
+<div class="card">
+  <h3>ホーム</h3>
+  <img src="img/m1.jpg" alt="マイページのホーム">
+  <ol class="steps">
+    <li><i>1</i>次の予約もここから</li>
+    <li><i>2</i>今日の記録はこの3つから</li>
+    <li><i>3</i>下のボタンで画面を切り替え</li>
+  </ol>
+  <div class="tip">はじめて開いたら「ホーム画面に追加」でアイコンにしてもらう。iPhoneは共有ボタン(□に↑)から。</div>
+</div>
+
+<div class="card">
+  <h3>食事を入れる</h3>
+  <img src="img/m2.jpg" alt="食事の入力">
+  <ol class="steps">
+    <li><i>1</i>「入れる」</li>
+    <li><i>2</i>日にちを選ぶ</li>
+    <li><i>3</i>食べたものを書く</li>
+    <li><i>4</i>写真を付ける</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>食事を保存</h3>
+  <img src="img/m3.jpg" alt="食事の保存">
+  <ol class="steps">
+    <li><i>1</i>聞きたいことがあれば書く(なくてOK)</li>
+    <li><i>2</i>「この日の食事を保存」</li>
+  </ol>
+  <div class="tip">トレーナーがアドバイスを送ると、ホームに「新着」が出て、スマホに通知が届きます。</div>
+</div>
+
+<div class="card">
+  <h3>重量を見る</h3>
+  <img src="img/m4.jpg" alt="重量の画面">
+  <ol class="steps">
+    <li><i>1</i>これまでの記録・自己ベスト</li>
+    <li><i>2</i>目標を決める・変える</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>体組成を入れる</h3>
+  <img src="img/m5.jpg" alt="体組成の入力">
+  <ol class="steps">
+    <li><i>1</i>「入れる」</li>
+    <li><i>2</i>分かる数字だけでOK</li>
+    <li><i>3</i>「体組成を保存」</li>
+  </ol>
+</div>
+
+<!-- ============ トレーナー ============ -->
+<h2 id="trainer">トレーナーの毎日</h2>
+<p class="who">トレーナー画面。合言葉は一度入れればその端末が覚えます(LINEの中でなく、SafariかChromeで開く)。</p>
+
+<div class="card">
+  <h3>毎日見るところ(予約一覧)</h3>
+  <img src="img/t3.jpg" alt="予約一覧">
+  <ol class="steps">
+    <li><i>1</i>今日来た人 →「来店」/ 来なかった人 →「無断キャンセル」</li>
+    <li><i>2</i>「空きが出た」があれば電話して予約 →「終わり」</li>
+    <li><i>3</i>毎週の固定予約(やめるときもここ)</li>
+    <li><i>4</i>月の回数・追加チケット</li>
+    <li><i>5</i>休み・営業時間の変更</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>予約を入れる(電話・LINEで受けたとき)</h3>
+  <img src="img/t1.jpg" alt="予約を入れる">
+  <ol class="steps">
+    <li><i>1</i>「予約を入れる」</li>
+    <li><i>2</i>メニューを選ぶ</li>
+    <li><i>3</i>日にち(当日もOK)</li>
+    <li><i>4</i>時間</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>名前を入れて予約</h3>
+  <img src="img/t2.jpg" alt="名前と固定予約">
+  <ol class="steps">
+    <li><i>1</i>お名前と電話番号</li>
+    <li><i>2</i>毎週同じ時間ならチェック(固定予約)</li>
+    <li><i>3</i>「予約する」</li>
+  </ol>
+  <div class="tip">回数を超えるときは「追加チケットを付けてください」と出ます → 下の「+1回」を先に。</div>
+</div>
+
+<div class="card">
+  <h3>月の回数・追加チケット</h3>
+  <img src="img/t4.jpg" alt="月の回数">
+  <ol class="steps">
+    <li><i>1</i>追加で1回(1回分の料金をいただく)</li>
+    <li><i>2</i>間違えたら取り消し</li>
+    <li><i>3</i>プランが変わったら回数を変える</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>休み・営業時間を変える</h3>
+  <img src="img/t5.jpg" alt="休みの入力">
+  <ol class="steps">
+    <li><i>1</i>日にち</li>
+    <li><i>2</i>連休なら終わりの日</li>
+    <li><i>3</i>休み か その日だけの営業時間</li>
+    <li><i>4</i>「入れる」</li>
+    <li><i>5</i>やめるときは「取り消す」を2回</li>
+  </ol>
+</div>
+
+<!-- ============ 記録とアドバイス ============ -->
+<h2 id="kiroku">お客様の記録とアドバイス</h2>
+<p class="who">トレーナー用マイページ。トレーニングの記録と、食事へのアドバイスはここだけでできます。</p>
+
+<div class="card">
+  <h3>お客様を選ぶ</h3>
+  <img src="img/s1.jpg" alt="お客様の一覧">
+  <ol class="steps">
+    <li><i>1</i>名前を押す</li>
+    <li><i>2</i>届いた食事にまとめてアドバイス</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>トレーニングを入れる</h3>
+  <img src="img/s2.jpg" alt="トレーニングの入力">
+  <ol class="steps">
+    <li><i>1</i>はじめての人にはQRを見せる</li>
+    <li><i>2</i>カルテ・重量・体組成・食事・目標を切り替え</li>
+    <li><i>3</i>前回と同じメニューを一発で入れる</li>
+    <li><i>4</i>「この日のトレーニングを保存」</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h3>食事にアドバイス</h3>
+  <img src="img/s3.jpg" alt="アドバイスを送る">
+  <ol class="steps">
+    <li><i>1</i>よく使う一言は押すだけで入る</li>
+    <li><i>2</i>自分の言葉で直す</li>
+    <li><i>3</i>「アドバイスを送る」→ お客様のスマホに届く</li>
+  </ol>
+</div>
+
+<!-- ============ 困ったとき ============ -->
+<h2 id="komatta">困ったとき</h2>
+<div class="card">
+  <table>
+    <tr><td>毎回合言葉を聞かれる</td><td>LINEの中で開いている → SafariかChromeで開く</td></tr>
+    <tr><td>お客様が当日に予約したい</td><td>LINEで受けて、トレーナー画面から入れる</td></tr>
+    <tr><td>「回数に達しています」と出る</td><td>「+1回」を付けてから、トレーナー画面で入れる</td></tr>
+    <tr><td>カレンダーの「【予約】◯◯様」を消してしまった</td><td>予約は消えていない。次の朝に元に戻る。予約を消すときはトレーナー画面から</td></tr>
+    <tr><td>お客様に通知が届かない</td><td>ホーム画面のアイコンから開き、上の「オンにする」を押してもらう</td></tr>
+    <tr><td>画面がおかしい・エラー</td><td>画面を撮ってオーナーに送る</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <details>
+    <summary>変更の記録</summary>
+    <table>
+      <tr><td>2026-12-16(版35)</td><td>この使い方ページを作成。マイページの通知・質問・重量の目標まで</td></tr>
+    </table>
+  </details>
+</div>
+
+</main>
+<footer>PROFIT GYM 川越市駅本店 ・ 2026-12-16 更新(アプリ版35)</footer>
+</body>
+</html>
