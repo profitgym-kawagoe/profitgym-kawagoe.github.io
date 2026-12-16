@@ -41,9 +41,13 @@
   var EXEC = 'https://script.google.com/macros/s/AKfycbxa5GHsLhOJRnqOsKDK8nzxXEql3GiMPfJLj3y37NVdF-q4TDbHvpWFsIuR8D5yoteKtQ/exec';
   var PUSH_KEY = 'BH_QAt1-EBEnHC-bmTGdHnc9X4LkjAxuytBnZuuvk-5360lRjW-PkX6HIhZvePbirmI2C2C5JP-HZyrDzU3mE2o'; // 通知の公開鍵（秘書LINEの setupAppPush で作ったもの。公開してよい）
   var SAVE = 'profitgym_me', PUSH = 'profitgym_push';
+  // LINEの中で開かれたら、自動でSafari/Chromeに移す（LINEの中ではホーム画面に追加できないため。12-16 佐藤さん「Safariで開かせる案内でなく、ホーム画面に追加の案内に」）
+  if (/ Line\//i.test(navigator.userAgent) && !/openExternalBrowser=1/.test(location.search)) {
+    location.replace(location.pathname + (location.search ? location.search + '&' : '?') + 'openExternalBrowser=1');
+  }
   var me = new URLSearchParams(location.search).get('me');
   try {
-    if (me) localStorage.setItem(SAVE, me);
+    if (me) { if (!/peek=1/.test(location.search)) localStorage.setItem(SAVE, me); }   // peek=1 はトレーナーがのぞくだけ（覚えない）
     else me = localStorage.getItem(SAVE);
   } catch (e) {}
   if (me && /^[A-Za-z0-9]+$/.test(me)) {
@@ -69,8 +73,28 @@
     // 宛先を予約システムに覚えてもらう（返事は読まない）
     return fetch(EXEC + '?me=' + encodeURIComponent(me) + '&sub=' + encodeURIComponent(ep), { mode: 'no-cors' });
   }
+  // 通知が使えないときは、帯を消さずに「どうすれば使えるか」を出す（12-16 佐藤さん「ベルが見つからない」）
+  function bellHint(text) {
+    var bell = document.getElementById('bell');
+    var state = ''; try { state = localStorage.getItem(PUSH) || ''; } catch (e) {}
+    if (/^later:/.test(state) && Date.now() - Number(state.slice(6)) < 3 * 86400000) return;
+    bell.innerHTML = '<b>' + text + '</b><button class="x" id="bellX" type="button" aria-label="閉じる">✕</button>';
+    bell.style.display = 'flex';
+    document.getElementById('bellX').onclick = function () {
+      bell.style.display = 'none';
+      try { localStorage.setItem(PUSH, 'later:' + Date.now()); } catch (e) {}
+    };
+  }
   function setupBell() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return; // iPhoneでホーム画面に追加していないとき等
+    var ua = navigator.userAgent;
+    var ios = /iPhone|iPad|iPod/.test(ua);
+    var home = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      if (/ Line\//i.test(ua)) bellHint('🔔 お知らせを受け取るには：右下の「︙」→「ブラウザで開く」→ ホーム画面に追加して、そのアイコンから開いてください');
+      else if (ios && !home) bellHint('🔔 お知らせを受け取るには：下の <span style="font-size:16px">⬆︎</span>（共有）→「ホーム画面に追加」→ ホーム画面の PROFIT GYM から開いてください');
+      else if (ios) bellHint('🔔 お知らせを受け取るには、iPhoneを最新のiOSに更新してください（設定 → 一般 → ソフトウェアアップデート）');
+      return;
+    }
     var bell = document.getElementById('bell');
     var state = ''; try { state = localStorage.getItem(PUSH) || ''; } catch (e) {}
     navigator.serviceWorker.register('sw.js').then(function (reg) {
@@ -81,7 +105,11 @@
           if (state !== 'on:' + today) tellServer(sub.endpoint).then(function () { try { localStorage.setItem(PUSH, 'on:' + today); } catch (e) {} });
           return;
         }
-        if (Notification.permission === 'denied') return;
+        if (Notification.permission === 'denied') {
+          bellHint(ios ? '🔔 お知らせがオフになっています：iPhoneの設定 → 通知 → PROFIT GYM →「通知を許可」をオン'
+                       : '🔔 お知らせがオフになっています：スマホの設定 → アプリ（または Chrome）→ 通知 → PROFIT GYM を許可');
+          return;
+        }
         if (/^later:/.test(state) && Date.now() - Number(state.slice(6)) < 3 * 86400000) return; // 「✕」から3日は出さない
         bell.style.display = 'flex';
         document.getElementById('bellX').onclick = function () {
