@@ -1,7 +1,6 @@
 {
   "name": "PROFIT GYM マイページ",
   "short_name": "PROFIT GYM",
-  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#1E2D4F",
