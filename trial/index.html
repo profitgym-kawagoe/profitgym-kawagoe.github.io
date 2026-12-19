@@ -440,7 +440,7 @@ $('form').onsubmit = ev => {
   ev.preventDefault();
   const f = ev.target.elements;
   $('send').disabled = true;
-  $('send').textContent = '送信中…';
+  $('send').textContent = '送信中…（10秒ほどかかります）';
   const req = { start: picked, menu: menuIdx, trainer: $('trainer').value, name: f.name.value, tel: f.tel.value };
   if (code && !$('weeklyBox').hidden && $('weekly').checked) {
     run(message => {
