@@ -18,15 +18,17 @@
   var NET_BOOK = '通信が途切れたため、受け付けられたか分かりません。「戻る」を押し、「予約の変更・キャンセルはこちら」から、ご予約が入っているかお確かめください。';
   var BOOK = ['book', 'changeBooking', 'cancelBooking', 'addWaitlist'];
   var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan']);
-  var early = {};
+  var early = {}, bye = false;
+  function leave(e) { bye = e.type === 'pagehide' || document.hidden; }
+  window.addEventListener('pagehide', leave); window.addEventListener('pageshow', leave); document.addEventListener('visibilitychange', leave);
   function later() {
     try { fetch(EXEC, { method: 'POST', body: '{"f":"later","a":[]}', credentials: 'omit', keepalive: true }).catch(function () {}); } catch (e) {}
   }
   function post(f, a, ms) {
-    var c = window.AbortController ? new AbortController() : null;
+    var c = window.AbortController ? new AbortController() : null, body = JSON.stringify({ f: f, a: a });
     return new Promise(function (ok, ng) {
       var t = setTimeout(function () { ng(new Error(NET)); if (c) c.abort(); }, ms);
-      fetch(EXEC, { method: 'POST', body: JSON.stringify({ f: f, a: a }), credentials: 'omit', signal: c ? c.signal : undefined })
+      fetch(EXEC, { method: 'POST', body: body, credentials: 'omit', keepalive: bye && body.length < 20000, signal: c ? c.signal : undefined })
         .then(function (r) { return r.json(); })
         .then(function (x) { clearTimeout(t); if (x && x.late) later(); if (x && 'ok' in x) ok(x); else ng(new Error(NET)); }, function () { clearTimeout(t); ng(new Error(NET)); });
     });
