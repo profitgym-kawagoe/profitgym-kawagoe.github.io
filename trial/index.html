@@ -19,13 +19,16 @@
   var BOOK = ['book', 'changeBooking', 'cancelBooking', 'addWaitlist'];
   var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan']);
   var early = {};
+  function later() {
+    try { fetch(EXEC, { method: 'POST', body: '{"f":"later","a":[]}', credentials: 'omit', keepalive: true }).catch(function () {}); } catch (e) {}
+  }
   function post(f, a, ms) {
     var c = window.AbortController ? new AbortController() : null;
     return new Promise(function (ok, ng) {
       var t = setTimeout(function () { ng(new Error(NET)); if (c) c.abort(); }, ms);
       fetch(EXEC, { method: 'POST', body: JSON.stringify({ f: f, a: a }), credentials: 'omit', signal: c ? c.signal : undefined })
         .then(function (r) { return r.json(); })
-        .then(function (x) { clearTimeout(t); if (x && 'ok' in x) ok(x); else ng(new Error(NET)); }, function () { clearTimeout(t); ng(new Error(NET)); });
+        .then(function (x) { clearTimeout(t); if (x && x.late) later(); if (x && 'ok' in x) ok(x); else ng(new Error(NET)); }, function () { clearTimeout(t); ng(new Error(NET)); });
     });
   }
   function read(f, a) {
@@ -57,6 +60,7 @@
       if (f === 'withSuccessHandler') return function (h) { return runner(h, ng); };
       if (f === 'withFailureHandler') return function (h) { return runner(ok, h); };
       return function () {
+        if (f === 'later') { later(); return; }
         call(f, [].slice.call(arguments)).then(function (x) { if (x.ok) { if (ok) ok(x.r); } else if (ng) ng(new Error(x.e)); },
           function (e) { if (ng) ng(e); });
       };
@@ -68,7 +72,7 @@
 })();
 var OPEN = 'app', REPITTE = 'https://repitte.jp/reserve/store?token=c329347e8ee0040629b7bd0b5c7ccd22';
 if (OPEN !== 'app') location.replace(REPITTE);
-window.BOOT = { opts: {"shop":"PROFIT GYM","menus":[{"name":"体験トレーニング（60分）","min":60,"note":"はじめての方。カウンセリング＋姿勢チェック＋トレーニング","trial":true},{"name":"トレーニング（40分）","min":40,"note":"会員の方","trial":false},{"name":"トレーニング（60分）","min":60,"note":"会員の方","trial":false}],"trainers":[],"cancelHour":22,"bookHour":22,"fixedWeeks":4,"lateHour":12,"notice":"","address":"埼玉県川越市六軒町1丁目2-1","access":"東武東上線 川越市駅 徒歩1分／西武新宿線 本川越駅 徒歩4分","mapUrl":"https://www.google.com/maps/search/?api=1&query=PROFIT+GYM+%E5%B7%9D%E8%B6%8A%E5%B8%82%E9%A7%85","bring":"動きやすい服装・室内用シューズ・タオル・飲み物（体験の方はウェアを無料でお貸しします。ご用意・ご相談は不要です）"}, bk: '', go: '', other: { url: REPITTE, text: '空き時間が出ないときは、こちらから予約できます' } };
+window.BOOT = { opts: {"shop":"PROFIT GYM","menus":[{"name":"体験トレーニング（60分）","min":60,"note":"はじめての方。カウンセリング＋姿勢チェック＋トレーニング","trial":true},{"name":"トレーニング（40分）","min":40,"note":"会員の方","trial":false},{"name":"トレーニング（60分）","min":60,"note":"会員の方","trial":false}],"trainers":[],"cancelHour":22,"bookHour":22,"fixedWeeks":4,"lateHour":12,"notice":"","address":"埼玉県川越市六軒町1丁目2-1","access":"東武東上線 川越市駅 徒歩1分／西武新宿線 本川越駅 徒歩4分","mapUrl":"https://www.google.com/maps/search/?api=1&query=PROFIT+GYM+%E5%B7%9D%E8%B6%8A%E5%B8%82%E9%A7%85","bring":"動きやすい服装・室内用シューズ・タオル・飲み物（体験の方はウェアを無料でお貸しします。ご用意・ご相談は不要です）"}, trial: true, bk: '', go: '', other: { url: REPITTE, text: '空き時間が出ないときは、こちらから予約できます' } };
 ahead('bookStart', ['', '']);
 </script>
 <style>
@@ -262,6 +266,7 @@ const run = (ok, ng) => google.script.run.withSuccessHandler(ok).withFailureHand
   const c = { message: cleanMsg(e && e.message || e) };
   (ng || (x => say(x.message, true)))(c);
 });
+const tidy = () => { try { google.script.run.withFailureHandler(() => {}).later(); } catch (e) {} };
 let custSw = false;
 const SECTIONS = ['login', 'picker', 'formBox', 'done', 'search', 'manage', 'list', 'stats', 'waitBox', 'settings', 'day'];
 function show(...ids) {
@@ -275,7 +280,7 @@ const firstMenu = () => Math.max(0, opts.menus.findIndex(m => m.trial === !BOOT.
 function drawMenus() {
   const box = $('menuList');
   box.innerHTML = '';
-  const order = opts.menus.map((m, i) => i).sort((a, b) => opts.menus[b].trial - opts.menus[a].trial);
+  const order = opts.menus.map((m, i) => i).filter(i => !BOOT.trial || opts.menus[i].trial).sort((a, b) => opts.menus[b].trial - opts.menus[a].trial);
   order.forEach(i => {
     const m = opts.menus[i];
     const b = el('button', 'menu' + (i === menuIdx ? ' on' : ''));
@@ -307,7 +312,7 @@ function goHome() {
   show('picker');
   loadSlots();
 }
-const KEEP_MS = 2 * 60000;
+const KEEP_MS = 2 * 60000, SHOW_MS = 15 * 60000;
 let kept = null;
 let asking = null;
 const daysOf = list => (list || []).map(x => {
@@ -322,13 +327,24 @@ function gotStart(r, withPre) {
   if (withPre) gotPre(r.pre);
 }
 function withSlots(ok, ng) {
-  if (kept && Date.now() - kept.at < KEEP_MS) { ok(); return; }
+  const age = kept ? Date.now() - kept.at : Infinity;
+  if (age < SHOW_MS) ok();
+  if (age < KEEP_MS) return;
+  if (age < SHOW_MS) ng = () => {};
   if (asking) { asking.push([ok, ng]); return; }
   asking = [[ok, ng]];
   const tell = (i, v) => { const list = asking; asking = null; list.forEach(x => x[i](v)); };
   const bk = preAsked ? '' : BOOT.bk || '';
   preAsked = true;
   run(r => { gotStart(r, bk); tell(0); }, e => { if (bk) preAsked = false; tell(1, e); }).bookStart(bk, bk ? BOOT.go || '' : '');
+}
+let early = null;
+function askChange(id) {
+  if (early && early.id === id && Date.now() - early.at < KEEP_MS) return early.p;
+  const p = new Promise((ok, ng) => run(ok, ng).getChangeSlots(id, code));
+  p.catch(() => { if (early && early.p === p) early = null; });
+  early = { id: id, at: Date.now(), p: p };
+  return p;
 }
 function loadSlots(message) {
   const id = ++request;
@@ -339,15 +355,19 @@ function loadSlots(message) {
   drawWaiting();
   const ok = r => {
     if (id !== request) return;
+    const now = days[dayIdx] ? days[dayIdx].iso : want;
+    if (days.length && JSON.stringify(days) === JSON.stringify(r)) return;
     days = r;
-    const i = want ? days.findIndex(d => d.iso === want && d.slots.length) : -1;
-    if (i >= 0) dayIdx = i;
+    const i = now ? days.findIndex(d => d.iso === now && d.slots.length) : -1;
+    dayIdx = i >= 0 ? i : null;
     drawDates();
     const box = $('dates'), on = box.querySelector('.on'), x = on ? on.offsetLeft - box.offsetLeft : 0;
     if (on && x + on.offsetWidth > box.clientWidth) box.scrollLeft = x - 60;
   };
   const fail = e => { if (id === request) drawFail(e.message); };
-  if (changing) run(ok, fail).getChangeSlots(changing, code);
+  const own = code && !changing && staffSlots();
+  if (changing) askChange(changing).then(ok, fail);
+  else if (own) ok(own);
   else if (code || $('trainer').value) run(ok, fail).getSlots(menuIdx, $('trainer').value, code);
   else withSlots(() => {
     if (id !== request) return;
@@ -440,15 +460,17 @@ $('form').onsubmit = ev => {
   ev.preventDefault();
   const f = ev.target.elements;
   $('send').disabled = true;
-  $('send').textContent = '送信中…（10秒ほどかかります）';
+  $('send').textContent = '送信中…（5秒ほどかかります）';
   const req = { start: picked, menu: menuIdx, trainer: $('trainer').value, name: f.name.value, tel: f.tel.value };
+  const go = code ? write : run;
   if (code && !$('weeklyBox').hidden && $('weekly').checked) {
-    run(message => {
+    go(message => {
       $('send').disabled = false;
       $('send').textContent = '予約する';
       const who = f.name.value;
       ev.target.reset();
       dayIso = isoOf(picked);
+      reload();
       showDone({ note: message }, '固定予約を入れました', who);
     }, e => {
       $('send').disabled = false;
@@ -458,20 +480,41 @@ $('form').onsubmit = ev => {
     }).addFixed(req, code);
     return;
   }
-  run(r => {
+  go(r => {
     $('send').disabled = false;
     $('send').textContent = '予約する';
-    if (code) { const who = f.name.value; ev.target.reset(); dayIso = isoOf(picked); showDone(r, '予約を入れました', who); return; }
-    kept = null;
+    if (code) { const who = f.name.value; ev.target.reset(); dayIso = isoOf(picked); gotNew(r); showDone(r, '予約を入れました', who); return; }
+    changed();
     showDone(r);
   }, e => {
     $('send').disabled = false;
     $('send').textContent = '予約する';
     say(e.message, true);
     window.scrollTo(0, 0);
-    if (/埋まりました/.test(e.message)) { kept = null; show('picker'); loadSlots(e.message); }
+    if (/埋まりました/.test(e.message)) { kept = null; if (code) reload(); show('picker'); loadSlots(e.message); }
   }).book(req, code);
 };
+const SLOTS = 'profitgym_slots', COPY = 'profitgym_copy';
+const saved = name => { try { return JSON.parse(localStorage.getItem(name) || 'null'); } catch (e) { return null; } };
+function changed() {
+  kept = null; early = null;
+  tidy();
+  if (!BOOT.home || BOOT.peek) return;
+  try { localStorage.removeItem(SLOTS); } catch (e) {}
+  run(b => {
+    const c = saved(COPY);
+    if (c && c.key === BOOT.bk) { c.B = b; try { localStorage.setItem(COPY, JSON.stringify(c)); } catch (e) {} }
+  }, () => {}).myBooking(BOOT.bk);
+}
+function slotsFromApp() {
+  const s = saved(SLOTS);
+  if (s && s.r && Date.now() - s.at < SHOW_MS) { applyOpts(s.r.opts); kept = { at: Math.min(s.at, Date.now() - KEEP_MS), slots: s.r.slots }; }
+}
+function mineFromApp() {
+  const c = BOOT.home && !BOOT.peek ? saved(COPY) : null;
+  const list = c && c.key === BOOT.bk && c.B ? c.B.list.filter(b => b.id && b.start > Date.now()) : [];
+  return list.length ? list : null;
+}
 function calUrl(title, start, end) {
   const z = t => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
@@ -531,6 +574,7 @@ function showManage(b) {
   armCancel(false);
   say(b.editable ? '' : '前日の' + opts.cancelHour + '時を過ぎたため、変更・キャンセルはお店へご連絡ください。', !b.editable);
   show('manage');
+  if (b.editable) askChange(b.id);
 }
 function openWait() {
   const ds = $('waitDate'); ds.innerHTML = '';
@@ -548,7 +592,7 @@ $('openWait').onclick = () => { if (!days.length) return; openWait(); };
 $('waitBack').onclick = goHome;
 $('waitSend').onclick = () => {
   $('waitSend').disabled = true;
-  run(m => { $('waitSend').disabled = false; showDone({ when: m }, 'キャンセル待ちに登録しました'); },
+  run(m => { $('waitSend').disabled = false; tidy(); showDone({ when: m }, 'キャンセル待ちに登録しました'); },
     e => { $('waitSend').disabled = false; say(e.message, true); window.scrollTo(0, 0); })
     .addWaitlist({ date: $('waitDate').value, time: $('waitTime').value, name: $('waitName').value, tel: $('waitTel').value, menu: opts.menus[menuIdx] ? opts.menus[menuIdx].name : '' });
 };
@@ -566,13 +610,12 @@ $('doChange').onclick = () => {
   if (!picked) return;
   $('doChange').disabled = true;
   say('変更中…');
-  run(message => {
-    const wasStaff = !!code;
+  (code ? write : run)(r => {
     changing = null;
-    kept = null;
-    if (wasStaff) { if (staffBack === 'day') dayIso = isoOf(picked); openTab(staffBack); say(message); return; }
-    showDone({ when: message.replace(/ に変更しました。$/, ''), menu: current ? current.menu : '' }, 'ご予約を変更しました');
-  }, e => { $('doChange').disabled = false; loadSlots(e.message); }).changeBooking(changing, picked, code);
+    if (code) { if (staffBack === 'day') dayIso = isoOf(picked); gotNew(r); openTab(staffBack); say(r.text); return; }
+    changed();
+    showDone({ when: r.replace(/ に変更しました。$/, ''), menu: current ? current.menu : '' }, 'ご予約を変更しました');
+  }, e => { $('doChange').disabled = false; early = null; if (code) reload(); loadSlots(e.message); }).changeBooking(changing, picked, code, 1);
 };
 $('stopChange').onclick = () => {
   request++;
@@ -588,7 +631,7 @@ $('doCancel').onclick = () => {
   $('doCancel').disabled = $('startChange').disabled = true;
   say('処理中…');
   run(() => {
-    kept = null;
+    changed();
     $('doCancel').disabled = $('startChange').disabled = false;
     $('manageBtns').hidden = true;
     $('manageTitle').textContent = 'キャンセルしたご予約';
@@ -675,16 +718,20 @@ function startCustomer() {
   applyOpts(BOOT.opts);
   if (BOOT.bk && BOOT.home) startMember();
   if (BOOT.start) { preAsked = true; gotStart(BOOT.start, BOOT.bk); }
+  else if (BOOT.bk && BOOT.home && BOOT.go !== 'manage') slotsFromApp();
   if (!BOOT.bk || BOOT.go !== 'manage') { goHome(); return; }
   openSearch();
-  say('予約を探しています…');
+  const before = mineFromApp();
+  if (before) showFound(before); else say('予約を探しています…');
   withSlots(() => {
+    const rows = kept.mine, same = rows && current && rows.some(r => r.id === current.id && r.editable === current.editable);
+    if (!$('manage').hidden && before && rows && !same) openSearch();
     if ($('search').hidden) return;
     say('');
     ['name', 'tel'].forEach(k => { const f = $('searchForm').elements[k]; if (!f.value) f.value = $('form').elements[k].value; });
-    if (kept.mine) showFound(kept.mine);
+    if (rows) showFound(rows);
     else if (member && member.tel) $('searchForm').requestSubmit();
-  }, e => say(e.message, true));
+  }, e => { if (!before) say(e.message, true); });
 }
 if (staffMode) startStaff(); else startCustomer();
 </script>
