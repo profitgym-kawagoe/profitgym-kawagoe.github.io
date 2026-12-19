@@ -24,13 +24,16 @@
   var BOOK = ['book', 'changeBooking', 'cancelBooking', 'addWaitlist'];
   var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan']);
   var early = {};
+  function later() {
+    try { fetch(EXEC, { method: 'POST', body: '{"f":"later","a":[]}', credentials: 'omit', keepalive: true }).catch(function () {}); } catch (e) {}
+  }
   function post(f, a, ms) {
     var c = window.AbortController ? new AbortController() : null;
     return new Promise(function (ok, ng) {
       var t = setTimeout(function () { ng(new Error(NET)); if (c) c.abort(); }, ms);
       fetch(EXEC, { method: 'POST', body: JSON.stringify({ f: f, a: a }), credentials: 'omit', signal: c ? c.signal : undefined })
         .then(function (r) { return r.json(); })
-        .then(function (x) { clearTimeout(t); if (x && 'ok' in x) ok(x); else ng(new Error(NET)); }, function () { clearTimeout(t); ng(new Error(NET)); });
+        .then(function (x) { clearTimeout(t); if (x && x.late) later(); if (x && 'ok' in x) ok(x); else ng(new Error(NET)); }, function () { clearTimeout(t); ng(new Error(NET)); });
     });
   }
   function read(f, a) {
@@ -62,6 +65,7 @@
       if (f === 'withSuccessHandler') return function (h) { return runner(h, ng); };
       if (f === 'withFailureHandler') return function (h) { return runner(ok, h); };
       return function () {
+        if (f === 'later') { later(); return; }
         call(f, [].slice.call(arguments)).then(function (x) { if (x.ok) { if (ok) ok(x.r); } else if (ng) ng(new Error(x.e)); },
           function (e) { if (ng) ng(e); });
       };
@@ -148,6 +152,7 @@
   .ph{width:72px;height:72px;border-radius:8px;object-fit:cover;background:var(--beige);border:1px solid var(--line);cursor:pointer}
   .ph-add{width:72px;height:72px;border-radius:8px;border:1px dashed var(--navy);background:#fff;color:var(--navy);font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
   .ph-wrap{position:relative}
+  .ph-wrap.up:after{content:"送信中";position:absolute;left:1px;right:1px;bottom:1px;font-size:10px;text-align:center;background:rgba(30,45,79,.75);color:#fff;border-radius:0 0 8px 8px;pointer-events:none}
   .ph-x{position:absolute;top:-6px;right:-6px;background:#b3261e;color:#fff;border:0;border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer;line-height:20px;padding:0}
   .rec{border-left:4px solid var(--beige);padding:6px 10px;margin:10px 0;font-size:14px;white-space:pre-line}
   .rec .d{font-weight:700;color:var(--navy)}
@@ -298,6 +303,7 @@ function fixNulls(x) {
   return x;
 }
 const run = (ok, ng) => google.script.run.withSuccessHandler(r => ok(fixNulls(r))).withFailureHandler(ng || (e => say(e.message, true)));
+const tidy = () => { try { google.script.run.withFailureHandler(() => {}).later(); } catch (e) {} };
 const md = s => { const p = s.split('-'); return Number(p[1]) + '/' + Number(p[2]); };
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const wd = s => WD[new Date(s.replace(/-/g, '/')).getDay()];
@@ -326,10 +332,24 @@ function shrink(file) {
     img.src = url;
   });
 }
+const PHOTOS = BOOT.copy && !BOOT.peek && window.caches ? caches.open('profitgym_photos') : null;
+if (PHOTOS) PHOTOS.catch(() => {});
+function keepPhoto(id, data) {
+  photoCache[id] = data;
+  if (PHOTOS) PHOTOS.then(c => c.put('photo/' + id, new Response(data))).catch(() => {});
+}
 function loadPhoto(img, id, staff) {
   if (photoCache[id]) { img.src = photoCache[id]; return; }
   const done = d => { photoCache[id] = d; img.src = d; };
-  if (staff) run(done, () => {}).staffPhoto(code, id); else run(done, () => {}).getPhoto(KEY, id);
+  if (staff) { run(done, () => {}).staffPhoto(code, id); return; }
+  const ask = () => run(d => { keepPhoto(id, d); img.src = d; }, () => {}).getPhoto(KEY, id);
+  if (PHOTOS) PHOTOS.then(c => c.match('photo/' + id)).then(r => r ? r.text().then(done) : ask()).catch(ask); else ask();
+}
+function trimPhotos() {
+  if (!PHOTOS) return;
+  const use = {};
+  D.records.filter(r => dayNum(D.today) - dayNum(r.d) <= D.editDays).forEach(r => MEALS.forEach(m => ((r.meals[m] || {}).ph || []).forEach(id => { use[id] = true; })));
+  PHOTOS.then(c => c.keys().then(list => list.forEach(q => { if (!use[q.url.split('/').pop()]) c.delete(q); }))).catch(() => {});
 }
 function openViewer(src) { if (!src) return; $('viewerImg').src = src; $('viewer').hidden = false; }
 $('viewer').onclick = () => { $('viewer').hidden = true; };
@@ -368,9 +388,11 @@ const PEEK = !!BOOT.peek;
 const COPY = 'profitgym_copy', KARTE_MS = 10 * 60000;
 const jst = t => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
 let fresh = true;
+let gotAt = 0;
 let syncing = null, lastSync = 0;
 let ver = 0;
 let dirty = false;
+let saving = 0;
 function readCopy() {
   if (!BOOT.copy || PEEK) return null;
   try {
@@ -390,7 +412,10 @@ function keepCopy() {
   if (!BOOT.copy || PEEK || STAFF) return;
   try { localStorage.setItem(COPY, JSON.stringify({ key: KEY, D: D, B: B })); } catch (e) {}
 }
-function setD(d) { D = d; ver++; fresh = true; keepCopy(); }
+function setD(d) {
+  D = d; ver++; fresh = true; gotAt = Date.now();
+  if (STAFF) { if (SK) PPL[SK] = { at: gotAt, D: d }; } else keepCopy();
+}
 function setB(b) {
   const changed = !B || !sameAs(b, B);
   B = b; keepCopy();
@@ -415,6 +440,8 @@ function sync() {
     setD(d);
     if (first) openApp(); else if (changed) redraw();
     karteSync();
+    slotsAhead();
+    trimPhotos();
   }, e => {
     syncing = null;
     const dead = /このリンクは|リンクが正しく/.test(e.message);
@@ -426,7 +453,28 @@ function sync() {
   syncing.catch(() => {});
   return syncing;
 }
-const latest = () => fresh ? Promise.resolve() : sync();
+const latest = () => fresh ? Promise.resolve() : STAFF ? opening : sync();
+function slotsAhead() {
+  if (!BOOT.copy || PEEK) return;
+  google.script.run.withSuccessHandler(r => { try { localStorage.setItem('profitgym_slots', JSON.stringify({ at: Date.now(), r: r })); } catch (e) {} })
+    .withFailureHandler(() => {}).bookStart('', '');
+}
+function saveBy(btn, call, done) {
+  const label = btn.textContent, key = SK, who = STAFF ? P.name + ' 様：' : '';
+  const back = () => { btn.disabled = false; btn.textContent = label; };
+  btn.disabled = true; btn.textContent = '保存しています…';
+  dirty = false; saving++;
+  call(d => {
+    saving--;
+    if (key !== SK) { PPL[key] = { at: Date.now(), D: d }; return; }
+    setD(d);
+    if (dirty) back();
+    done();
+  }, e => {
+    saving--; dirty = true; back();
+    say((key !== SK ? who : '') + e.message, true);
+  });
+}
 function karteSync() {
   if (PEEK || !D.karteAt || Date.now() - D.karteAt < KARTE_MS) return;
   const v = ver;
@@ -438,7 +486,7 @@ function karteSync() {
 }
 function redraw() {
   $('dotMeal').hidden = !D.newComments; $('dotMeal').textContent = D.newComments || '';
-  if (dirty || ((view === 'body' || view === 'train') && sub[view] === 'in')) return;
+  if (dirty || saving || ((view === 'body' || view === 'train') && sub[view] === 'in')) return;
   const y = window.scrollY;
   VIEWS[view]();
   window.scrollTo(0, y);
@@ -448,7 +496,7 @@ document.querySelector('main').addEventListener('click', e => {
   if (e.target.closest('summary,.mp,.scale button,.ph-x,.tx,.q,#chFill,[id$="Add"],[id$="Prev"],[id$="GpMore"]')) dirty = true;
 });
 function comeBack(ms) {
-  if (STAFF) { if (S && !$('s-app').hidden && !dirty && Date.now() - staffAt > 30 * 60000) reloadStaff(); return; }
+  if (STAFF) { if (S && !$('s-app').hidden && Date.now() - staffAt > ms) reloadStaff(); return; }
   if (!D || Date.now() - lastSync < ms) return;
   if (D.today !== jst(Date.now()) && !dirty) { D.today = jst(Date.now()); pickDate = null; redraw(); }
   sync();
@@ -674,7 +722,7 @@ function drawPhotos(m) {
   const box = $('ph-' + m), x = form.meals[m];
   box.innerHTML = '';
   x.ph.forEach((id, i) => {
-    const w = document.createElement('div'); w.className = 'ph-wrap';
+    const w = document.createElement('div'); w.className = 'ph-wrap' + (sends[id] ? ' up' : '');
     const img = document.createElement('img'); img.className = 'ph'; img.alt = '';
     loadPhoto(img, id); img.onclick = () => openViewer(img.src);
     const del = document.createElement('button'); del.type = 'button'; del.className = 'ph-x'; del.textContent = '×';
@@ -686,30 +734,53 @@ function drawPhotos(m) {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
     inp.onchange = async () => {
       const f = inp.files[0]; if (!f) return;
-      lab.textContent = '送信中…';
-      try {
-        const data = await shrink(f);
-        run(id => { photoCache[id] = data; x.ph.push(id); drawPhotos(m); }, e => { say(e.message, true); drawPhotos(m); }).uploadPhoto(KEY, data);
-      } catch (e) { say(e.message, true); drawPhotos(m); }
+      lab.textContent = '準備中…';
+      let data;
+      try { data = await shrink(f); } catch (e) { say(e.message, true); drawPhotos(m); return; }
+      sendPhoto(m, x, data);
     };
     lab.appendChild(inp); box.appendChild(lab);
   }
 }
+const sends = {};
+let sendNo = 0;
+function sendPhoto(m, x, data) {
+  const tmp = 'up' + (++sendNo);
+  const end = id => {
+    delete sends[tmp];
+    const i = x.ph.indexOf(tmp);
+    if (i >= 0) { if (id) x.ph[i] = id; else x.ph.splice(i, 1); }
+    if (form && form.meals[m] === x && $('ph-' + m)) drawPhotos(m);
+  };
+  photoCache[tmp] = data; x.ph.push(tmp); dirty = true;
+  sends[tmp] = new Promise((ok, ng) => run(ok, ng).uploadPhoto(KEY, data)).then(id => { keepPhoto(id, data); end(id); }, e => {
+    end(''); say('写真を送れませんでした。もう一度選んでください。', true); throw new Error('写真を送れませんでした。もう一度選んでください。');
+  });
+  sends[tmp].catch(() => {});
+  drawPhotos(m);
+}
+function readForm() { form.steps = $('fS').value; form.exercise = $('fE').value; form.note = $('fN').value; form.question = $('fQ').value.trim(); }
 function saveForm() {
-  form.steps = $('fS').value; form.exercise = $('fE').value; form.note = $('fN').value; form.question = $('fQ').value.trim();
-  const btn = $('saveBtn'); btn.disabled = true; btn.textContent = '保存しています…';
+  readForm();
+  const f = form, btn = $('saveBtn'), back = () => { btn.disabled = false; btn.textContent = 'この日の食事を保存'; };
+  btn.disabled = true; btn.textContent = '保存しています…';
   dirty = true;
-  const ng = e => { btn.disabled = false; btn.textContent = 'この日の食事を保存'; say(e.message, true); };
-  latest().then(() => {
-    const sent = mergeForm(formBase, form, formFor(form.d));
-    const r0 = D.records.filter(x => x.d === form.d)[0];
+  const ng = e => { back(); say(e.message, true); };
+  Promise.all(Object.keys(sends).map(k => sends[k])).then(latest).then(() => {
+    const sent = mergeForm(formBase, f, formFor(f.d)), was = JSON.stringify(f);
+    const r0 = D.records.filter(x => x.d === f.d)[0];
     const askedNow = sent.question && (!r0 || r0.question !== sent.question);
     run(d => {
-      setD(d); renderMeal();
+      setD(d);
+      tidy();
+      if (form !== f || view !== 'meal' || sub.meal !== 'in') { redraw(); say(md(f.d) + 'の食事を保存しました'); return; }
+      readForm();
+      if (JSON.stringify(f) !== was) { formBase = JSON.parse(was); back(); say('保存しました。続きを書いたら、もう一度「保存」を押してください'); return; }
+      renderMeal();
       if (askedNow) $('savedTitle').textContent = '保存しました！質問もトレーナーに届きました';
       $('savedCard').hidden = false; $('savedCard').scrollIntoView({ behavior: 'smooth' });
     }, ng).saveDay(KEY, sent);
-  }, ng);
+  }).catch(ng);
 }
 function lineText(f) {
   let t = '【' + md(f.d) + ' 食事報告】\n';
@@ -772,15 +843,18 @@ function renderBody() {
 }
 const STAFF = KEY === 'staff';
 let SK = '';
-let preRows = null;
 const api = {
   bodySave: (rec, ok, ng) => STAFF ? run(ok, ng).staffBodySave(code, SK, rec) : run(ok, ng).myBodySave(KEY, rec),
   bodyDelete: (id, ok, ng) => STAFF ? run(ok, ng).staffBodyDelete(code, SK, id) : run(ok, ng).myBodyDelete(KEY, id),
   trainLoad: (d, ok) => {
-    if (!STAFF) { run(ok).myTrainLoad(KEY, d); return; }
-    const pre = preRows; preRows = null;
-    const load = () => run(ok).staffTrainLoad(code, SK, d);
-    if (pre && pre.key === SK && pre.d === d) pre.rows.then(ok, load); else load();
+    const load = f => STAFF ? run(f).staffTrainLoad(code, SK, d) : run(f).myTrainLoad(KEY, d);
+    if (!D.rows || dayNum(D.today) - dayNum(d) > D.editDays) { load(ok); return; }
+    const mine = () => D.rows.filter(r => r.d === d && r.by === MINE).map(r => Object.assign({}, r));
+    if (Date.now() - gotAt < 2 * 60000) { ok(mine()); return; }
+    if (!fresh) { latest().then(() => ok(mine()), () => load(ok)); return; }
+    const first = mine().map(rowKey);
+    ok(mine());
+    load(rows => ok(rows, first));
   },
   trainSave: (d, items, ok, ng) => STAFF ? run(ok, ng).staffTrainSave(code, SK, d, items) : run(ok, ng).myTrainSave(KEY, d, items),
   liftGoal: (name, kg, ok, ng) => STAFF ? run(ok, ng).staffLiftGoal(code, SK, name, kg) : run(ok, ng).myLiftGoal(KEY, name, kg),
@@ -818,10 +892,8 @@ function bodyForm(p) {
 }
 function bindBodyForm(p, after) {
   $(p + 'Save').onclick = () => {
-    const b = $(p + 'Save'); b.disabled = true; b.textContent = '保存しています…';
-    api.bodySave({ d: $(p + 'D').value, w: $(p + 'W').value, fat: $(p + 'F').value, muscle: $(p + 'M').value, visceral: $(p + 'V').value },
-      d => { setD(d); after(); say('体組成を保存しました'); },
-      e => { b.disabled = false; b.textContent = '体組成を保存'; say(e.message, true); });
+    const rec = { d: $(p + 'D').value, w: $(p + 'W').value, fat: $(p + 'F').value, muscle: $(p + 'M').value, visceral: $(p + 'V').value };
+    saveBy($(p + 'Save'), (ok, ng) => api.bodySave(rec, ok, ng), () => { if (!dirty) after(); say('体組成を保存しました'); });
   };
 }
 function bodyTableHtml() {
@@ -838,10 +910,11 @@ function bodyTableHtml() {
 function bindBodyTable(after) {
   document.querySelectorAll('.bdel').forEach(b => { b.onclick = () => {
     if (!b.classList.contains('on')) { b.classList.add('on'); b.textContent = 'もう一度押すと消えます'; return; }
-    api.bodyDelete(b.dataset.id, d => { setD(d); after(); say('消しました'); });
+    saveBy(b, (ok, ng) => api.bodyDelete(b.dataset.id, ok, ng), () => { if (!dirty) after(); say('消しました'); });
   }; });
 }
 let TR = [];
+const rowKey = r => JSON.stringify(['name', 'kg', 'reps', 'sets', 'memo'].map(k => r[k] === undefined || r[k] === null ? '' : r[k]));
 function trainForm(p) {
   return '<div class="card"><h3>' + (STAFF ? 'トレーニングを記録' : 'トレーニングを記録（ご自分で）') + '</h3>'
     + '<label class="f">日付</label><input type="date" id="' + p + 'TD" value="' + D.today + '" max="' + D.today + '">'
@@ -858,9 +931,14 @@ function bindTrainForm(p, after) {
     const n = ++rowsReq;
     $(p + 'Rows').innerHTML = '<p class="muted">読み込んでいます…</p>';
     const day = $(p + 'TD').value;
-    api.trainLoad(day, rows => {
+    api.trainLoad(day, (rows, first) => {
       if (n !== rowsReq || !$(p + 'Rows')) return;
-      TR = rows.length ? rows : [blankRow()]; drawRows(p);
+      if (first) {
+        const add = rows.filter(r => first.indexOf(rowKey(r)) < 0);
+        if (!add.length) return;
+        TR = add.concat(TR.filter(t => String(t.name || '').trim()));
+      } else TR = rows.length ? rows : [blankRow()];
+      drawRows(p);
     });
   };
   $(p + 'TD').onchange = load;
@@ -874,11 +952,12 @@ function bindTrainForm(p, after) {
     drawRows(p); say(md(prev.d) + 'のメニューを入れました。重さと回数を直して保存してください');
   };
   $(p + 'TSave').onclick = () => {
-    const b = $(p + 'TSave'); b.disabled = true; b.textContent = '保存しています…';
-    const day = $(p + 'TD').value;
-    api.trainSave(day, TR.filter(t => String(t.name || '').trim()),
-      d => { setD(d); after(); say(prMessage(day) || 'トレーニングを保存しました'); },
-      e => { b.disabled = false; b.textContent = 'この日のトレーニングを保存'; say(e.message, true); });
+    const day = $(p + 'TD').value, items = TR.filter(t => String(t.name || '').trim());
+    saveBy($(p + 'TSave'), (ok, ng) => api.trainSave(day, items, ok, ng), () => {
+      const text = prMessage(day) || 'トレーニングを保存しました';
+      if (dirty) { say(text + '。続きを書いたら、もう一度「保存」を押してください'); return; }
+      after(); say(text);
+    });
   };
   load();
 }
@@ -935,9 +1014,7 @@ function bindGoalPlan(p, after) {
     const plan = { m: {} }, f = $(p + 'GpF');
     if (f.value !== f.defaultValue) plan.f = f.value;
     rows.querySelectorAll('.gpM').forEach(x => { if (x.value !== x.defaultValue) plan.m[x.dataset.ym] = x.value; });
-    btn.disabled = true; btn.textContent = '保存しています…';
-    api.goalPlan(plan, d => { setD(d); after(); say('目標を保存しました'); },
-      e => { btn.disabled = false; btn.textContent = '目標を保存'; say(e.message, true); });
+    saveBy(btn, (ok, ng) => api.goalPlan(plan, ok, ng), () => { if (!dirty) after(); say('目標を保存しました'); });
   };
 }
 const normEx = n => String(n).replace(/[\s　]/g, '').toUpperCase();
@@ -961,11 +1038,8 @@ function liftGoalHtml(p) {
   return h;
 }
 function bindLiftGoal(p, after) {
-  const save = (name, kg, btn) => {
-    if (btn) btn.disabled = true;
-    api.liftGoal(name, kg, d => { setD(d); after(); say(kg ? '重量の目標を保存しました' : '目標を消しました'); },
-      e => { if (btn) btn.disabled = false; say(e.message, true); });
-  };
+  const save = (name, kg, btn) => saveBy(btn, (ok, ng) => api.liftGoal(name, kg, ok, ng),
+    () => { if (!dirty) after(); say(kg ? '重量の目標を保存しました' : '目標を消しました'); });
   if ($(p + 'LgSave')) $(p + 'LgSave').onclick = () => {
     const n = $(p + 'LgN').value.trim(), k = $(p + 'LgK').value;
     if (!n || !k) { say('種目と目標の重さを入れてください', true); return; }
