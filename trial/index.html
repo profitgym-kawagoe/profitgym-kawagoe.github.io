@@ -17,7 +17,7 @@
   var NET = '通信が途切れました。電波のよい所で、もう一度お試しください。';
   var NET_BOOK = '通信が途切れたため、受け付けられたか分かりません。「戻る」を押し、「予約の変更・キャンセルはこちら」から、ご予約が入っているかお確かめください。';
   var BOOK = ['book', 'changeBooking', 'cancelBooking', 'addWaitlist'];
-  var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan']);
+  var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan', 'logStep']);
   var early = {}, bye = false;
   function leave(e) { bye = e.type === 'pagehide' || document.hidden; }
   window.addEventListener('pagehide', leave); window.addEventListener('pageshow', leave); document.addEventListener('visibilitychange', leave);
@@ -28,7 +28,7 @@
     var c = window.AbortController ? new AbortController() : null, body = JSON.stringify({ f: f, a: a });
     return new Promise(function (ok, ng) {
       var t = setTimeout(function () { ng(new Error(NET)); if (c) c.abort(); }, ms);
-      fetch(EXEC, { method: 'POST', body: body, credentials: 'omit', keepalive: bye && body.length < 20000, signal: c ? c.signal : undefined })
+      fetch(EXEC, { method: 'POST', body: body, credentials: 'omit', keepalive: f === 'logStep' || bye && body.length < 20000, signal: c ? c.signal : undefined })
         .then(function (r) { return r.json(); })
         .then(function (x) { clearTimeout(t); if (x && x.late) later(); if (x && 'ok' in x) ok(x); else ng(new Error(NET)); }, function () { clearTimeout(t); ng(new Error(NET)); });
     });
@@ -72,9 +72,11 @@
   window.EXEC = EXEC;
   window.ahead = function (f, a) { var p = early[JSON.stringify([f, a])] = read(f, a); p.catch(function () {}); };
 })();
-var OPEN = 'app', REPITTE = 'https://repitte.jp/reserve/store?token=c329347e8ee0040629b7bd0b5c7ccd22';
-if (OPEN !== 'app') location.replace(REPITTE);
-window.BOOT = { opts: {"shop":"PROFIT GYM","menus":[{"name":"体験トレーニング（60分）","min":60,"note":"はじめての方。カウンセリング＋姿勢チェック＋トレーニング","trial":true},{"name":"トレーニング（40分）","min":40,"note":"会員の方","trial":false},{"name":"トレーニング（60分）","min":60,"note":"会員の方","trial":false}],"trainers":[],"cancelHour":22,"bookHour":22,"fixedWeeks":4,"lateHour":12,"notice":"","address":"埼玉県川越市六軒町1丁目2-1","access":"東武東上線 川越市駅 徒歩1分／西武新宿線 本川越駅 徒歩4分","mapUrl":"https://www.google.com/maps/search/?api=1&query=PROFIT+GYM+%E5%B7%9D%E8%B6%8A%E5%B8%82%E9%A7%85","bring":"動きやすい服装・室内用シューズ・タオル・飲み物（体験の方はウェアを無料でお貸しします。ご用意・ご相談は不要です）"}, trial: true, bk: '', go: '', other: { url: REPITTE, text: '空き時間が出ないときは、こちらから予約できます' } };
+var OPEN = 'app', REPITTE = 'https://repitte.jp/reserve/store?token=c329347e8ee0040629b7bd0b5c7ccd22', LINE = 'https://lin.ee/JWS28nH', OLD = Date.now() < Date.parse('2027-02-01T00:00:00+09:00');
+if (OPEN !== 'app') location.replace(OPEN === 'repitte' && OLD ? REPITTE : LINE);
+window.BOOT = { opts: {"shop":"PROFIT GYM","menus":[{"name":"無料体験トレーニング（60分）","min":60,"note":"カウンセリング＋姿勢チェック＋トレーニング。マシンピラティスか筋トレか選べます","trial":true},{"name":"トレーニング（40分）","min":40,"note":"会員の方","trial":false},{"name":"トレーニング（60分）","min":60,"note":"会員の方","trial":false}],"trainers":[],"cancelHour":22,"bookHour":22,"fixedWeeks":4,"lateHour":12,"notice":"","address":"埼玉県川越市六軒町1丁目2-1","access":"東武東上線 川越市駅 徒歩1分／西武新宿線 本川越駅 徒歩5分","mapUrl":"https://www.google.com/maps/search/?api=1&query=PROFIT+GYM+%E5%B7%9D%E8%B6%8A%E5%B8%82%E9%A7%85","bring":"動きやすい服装・室内用シューズ・タオル・飲み物（体験の方はウェアを無料でお貸しします。ご用意・ご相談は不要です）"}, trial: true, bk: '', go: '',
+  other: OLD ? { url: REPITTE, text: '空き時間が出ないときは、こちらから予約できます' } : { url: LINE, text: '空き時間が出ないときは、LINEで予約できます' },
+  member: /[?&]from=map(&|$)/.test(location.search) ? { url: OLD ? REPITTE : '../yoyaku/', text: '会員の方の予約はこちら' } : null };
 ahead('bookStart', ['', '']);
 </script>
 <style>
@@ -99,6 +101,7 @@ ahead('bookStart', ['', '']);
   .badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--coral);color:#fff;margin-right:4px}
   .badge.navy{background:var(--navy)}
   .menu-name{font-weight:700;font-size:15px}
+  .menu .keep{display:inline-block}
   .menu-note{font-size:12px;color:var(--muted)}
   .dates{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x mandatory}
   .date{flex:0 0 64px;scroll-snap-align:start;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 0;text-align:center;cursor:pointer;font:inherit}
@@ -130,9 +133,10 @@ ahead('bookStart', ['', '']);
   .btn.danger.armed{background:#b3261e;color:#fff}
   .btn:disabled{opacity:.5}
   .link{background:none;border:0;color:var(--navy);text-decoration:underline;font-size:14px;cursor:pointer;padding:10px 0;font-family:inherit;display:block;margin:6px auto 0}
+  .member-link{display:block;width:fit-content;margin:2px 0 -10px auto;padding:8px 4px;font-size:13px;color:var(--navy)}
   .summary{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border-left:4px solid var(--coral);border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:14px}
   .summary b{font-size:15px}
-  #msg{margin:0 0 12px;font-weight:700;color:var(--navy)}
+  #msg{margin:0 0 12px;font-weight:700;color:var(--navy);white-space:pre-line}
   #msg:empty{display:none}
   #msg.err{color:#b3261e}
   .done{text-align:center}
@@ -153,7 +157,7 @@ ahead('bookStart', ['', '']);
   .sw a{flex:1;text-align:center;padding:11px 4px;font-weight:700;text-decoration:none;color:var(--navy);background:#fff;font-size:15px}
   .sw a.on{background:var(--navy);color:#fff}
   .tabs{display:flex;gap:6px;margin-bottom:12px}
-  .tabs button{flex:1;padding:9px;border-radius:8px;border:1px solid var(--navy);background:#fff;color:var(--navy);font-weight:700;cursor:pointer;font-family:inherit}
+  .tabs button{flex:1;padding:9px 2px;border-radius:8px;border:1px solid var(--navy);background:#fff;color:var(--navy);font-weight:700;cursor:pointer;font-family:inherit}
   .tabs button.on{background:var(--navy);color:#fff}
   #statsText{white-space:pre-line;font-size:14px}
   footer{text-align:center;font-size:11px;color:var(--muted);padding:10px}
@@ -161,7 +165,7 @@ ahead('bookStart', ['', '']);
 </style>
 </head>
 <body data-mode="customer">
-<noscript><p><a href="https://repitte.jp/reserve/store?token=c329347e8ee0040629b7bd0b5c7ccd22">無料体験の予約はこちら</a></p></noscript>
+<noscript><p><a href="https://lin.ee/JWS28nH">無料体験のご予約は、LINEでお受けします</a></p></noscript>
 <header>
   <div class="logo">PROFIT <span>GYM</span></div>
   <div class="sub-title" id="subTitle">川越市駅 徒歩1分 ／ ご予約</div>
@@ -175,6 +179,7 @@ ahead('bookStart', ['', '']);
       <a id="memberBack" target="_top" style="float:right;color:var(--navy)">マイページに戻る</a></div>
     <div id="menuBox">
       <div class="menus" id="menuList"></div>
+      <a class="member-link" id="memberLink" hidden></a>
       <label id="trainerBox" hidden style="margin-top:10px">担当<select id="trainer"><option value="">指名なし</option></select></label>
     </div>
     <div class="summary" id="changeHead" hidden><div>変更する予約<br><b id="changeLabel"></b></div><button class="link" id="stopChange" type="button" style="margin:0">やめる</button></div>
@@ -259,6 +264,16 @@ const $ = id => document.getElementById(id);
 const staffMode = document.body.dataset.mode === 'staff';
 const SAVED = 'profitgym_staff_code';
 let code = '', opts = null, menuIdx = null, days = [], dayIdx = null, picked = null, request = 0, changing = null, current = null;
+const fromMark = new URLSearchParams(location.search).get('from') || '';
+const visit = 'v' + Math.random().toString(36).slice(2, 10);
+const sentSteps = {};
+const track = step => {
+  if (staffMode || code || BOOT.bk || sentSteps[step] || /bot|crawl|spider/i.test(navigator.userAgent)) return;
+  const m = opts && opts.menus[menuIdx];
+  if (!m || !m.trial) return;
+  sentSteps[step] = true;
+  try { google.script.run.logStep(step, fromMark, visit); } catch (e) {}
+};
 let dayIso = '', staffBack = 'day', formFromDay = false, dayReq = 0, dayData = null, changeDayIso = '';
 let member = null;
 const pad2 = n => String(n).padStart(2, '0');
@@ -270,7 +285,7 @@ const run = (ok, ng) => google.script.run.withSuccessHandler(ok).withFailureHand
 });
 const tidy = () => { try { google.script.run.withFailureHandler(() => {}).later(); } catch (e) {} };
 let custSw = false;
-const SECTIONS = ['login', 'picker', 'formBox', 'done', 'search', 'manage', 'list', 'stats', 'waitBox', 'settings', 'day'];
+const SECTIONS = ['login', 'picker', 'formBox', 'done', 'search', 'manage', 'list', 'stats', 'waitBox', 'settings', 'day', 'members', 'memForm', 'memDone'];
 function show(...ids) {
   SECTIONS.forEach(id => { if ($(id)) $(id).hidden = ids.indexOf(id) < 0; });
   if ($('staffTabs')) $('staffTabs').hidden = !code;
@@ -291,9 +306,9 @@ function drawMenus() {
     const t = el('div');
     const name = el('div', 'menu-name');
     name.appendChild(el('span', 'badge' + (m.trial ? '' : ' navy'), m.trial ? 'はじめての方' : '会員'));
-    name.appendChild(document.createTextNode(m.name));
-    t.appendChild(name);
-    if (m.note && m.trial) t.appendChild(el('div', 'menu-note', m.note));
+    const keep = (box, list) => { list.forEach(x => box.appendChild(el('span', 'keep', x))); t.appendChild(box); };
+    keep(name, m.name.split(/(?=（)/));
+    if (m.note && m.trial) keep(el('div', 'menu-note'), m.note.match(/[^。]+。?/g));
     b.appendChild(t);
     b.onclick = () => { if (menuIdx === i) return; menuIdx = i; drawMenus(); loadSlots(); };
     box.appendChild(b);
@@ -363,6 +378,7 @@ function loadSlots(message) {
     const i = now ? days.findIndex(d => d.iso === now && d.slots.length) : -1;
     dayIdx = i >= 0 ? i : null;
     drawDates();
+    track('slots');
     const box = $('dates'), on = box.querySelector('.on'), x = on ? on.offsetLeft - box.offsetLeft : 0;
     if (on && x + on.offsetWidth > box.clientWidth) box.scrollLeft = x - 60;
   };
@@ -405,6 +421,7 @@ function otherWay() {
   if (!BOOT.other) return;
   const a = el('a', 'btn ghost', BOOT.other.text);
   a.href = BOOT.other.url;
+  a.onclick = () => track('other');
   $('times').appendChild(a);
 }
 document.addEventListener('visibilitychange', () => {
@@ -457,13 +474,16 @@ function openForm(d, s) {
   show('formBox');
   say('');
   if (!$('form').elements.name.value) $('form').elements.name.focus();
+  track('time');
 }
+['name', 'tel'].forEach(k => $('form').elements[k].addEventListener('input', () => track('name')));
+$('doneLine').addEventListener('click', () => track('lineDone'));
 $('form').onsubmit = ev => {
   ev.preventDefault();
   const f = ev.target.elements;
   $('send').disabled = true;
   $('send').textContent = '送信中…（5秒ほどかかります）';
-  const req = { start: picked, menu: menuIdx, trainer: $('trainer').value, name: f.name.value, tel: f.tel.value };
+  const req = { start: picked, menu: menuIdx, trainer: $('trainer').value, name: f.name.value, tel: f.tel.value, from: fromMark };
   const go = code ? write : run;
   if (code && !$('weeklyBox').hidden && $('weekly').checked) {
     go(message => {
@@ -488,6 +508,7 @@ $('form').onsubmit = ev => {
     if (code) { const who = f.name.value; ev.target.reset(); dayIso = isoOf(picked); gotNew(r); showDone(r, '予約を入れました', who); return; }
     changed();
     showDone(r);
+    track('booked');
   }, e => {
     $('send').disabled = false;
     $('send').textContent = '予約する';
@@ -667,7 +688,8 @@ function applyOpts(o) {
     line.href = 'https://lin.ee/JWS28nH';
     line.target = '_blank';
     line.rel = 'noopener';
-    $('bookRule').textContent = 'ご予約は前日' + o.bookHour + '時まで受け付けています（当日のご予約は';
+    line.onclick = () => track('line');
+    $('bookRule').textContent = 'ご予約は前日' + o.bookHour + '時まで受け付けています（当日のご予約・ご質問は';
     $('bookRule').append(line, 'でご連絡ください）');
     $('bookRule').hidden = false;
     $('notice').textContent = o.notice ? '📢 ' + o.notice : '';
@@ -719,9 +741,14 @@ function startMember() {
 function startCustomer() {
   applyOpts(BOOT.opts);
   if (BOOT.bk && BOOT.home) startMember();
+  if (BOOT.member) {
+    const a = $('memberLink');
+    a.href = BOOT.member.url; a.textContent = BOOT.member.text; a.hidden = false;
+    a.onclick = () => track('member');
+  }
   if (BOOT.start) { preAsked = true; gotStart(BOOT.start, BOOT.bk); }
   else if (BOOT.bk && BOOT.home && BOOT.go !== 'manage') slotsFromApp();
-  if (!BOOT.bk || BOOT.go !== 'manage') { goHome(); return; }
+  if (!BOOT.bk || BOOT.go !== 'manage') { goHome(); track('open'); return; }
   openSearch();
   const before = mineFromApp();
   if (before) showFound(before); else say('予約を探しています…');
