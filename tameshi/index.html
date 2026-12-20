@@ -20,6 +20,7 @@
   var EXEC = 'https://script.google.com/macros/s/AKfycbwNGQ4ufZPlRz_kjRovIk6EdhUi2gB6k9csMs-y93xUjMOP0ER4CZr6LNb7LKNkkJa3sg/exec';
   var NET = '通信が途切れました。電波のよい所で、もう一度お試しください。';
   var NET_BOOK = '通信が途切れたため、受け付けられたか分かりません。「戻る」を押し、「予約の変更・キャンセルはこちら」から、ご予約が入っているかお確かめください。';
+  var NET_LINE = '通信が途切れたため、受け付けられたか分かりません。この画面を閉じて、LINEの下のボタン「予約確認・キャンセル」で、お確かめください。';
   var BOOK = ['book', 'changeBooking', 'cancelBooking', 'addWaitlist'];
   var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan', 'logStep', 'lineJoin']);
   var early = {}, bye = false;
@@ -54,7 +55,7 @@
     });
   }
   function save(f, a) {
-    return post(f, a, 60000).catch(function (e) { throw BOOK.indexOf(f) < 0 ? e : new Error(NET_BOOK); });
+    return post(f, a, 60000).catch(function (e) { throw BOOK.indexOf(f) < 0 ? e : new Error(window.BOOT && BOOT.line ? NET_LINE : NET_BOOK); });
   }
   function call(f, a) {
     var k = JSON.stringify([f, a]), p = early[k];
@@ -74,6 +75,15 @@
   }
   window.google = { script: { run: runner() } };
   window.EXEC = EXEC;
+  // お店のLINEのトークに戻る（開いている画面を閉じる）。閉じられないとき（パソコンなど）は、ボタンに閉じ方を出す
+  window.closeLine = function (b) {
+    function no() { if (b) b.textContent = '右上の ✕ を押して、閉じてください'; }
+    function end() { try { liff.closeWindow(); } catch (e) {} setTimeout(no, 1200); }
+    if (window.liff) { end(); return; }
+    var s = document.createElement('script');
+    s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; s.onload = end; s.onerror = no;
+    document.head.appendChild(s);
+  };
   window.ahead = function (f, a) { var p = early[JSON.stringify([f, a])] = read(f, a); p.catch(function () {}); };
 })();
 (function () {
@@ -400,7 +410,7 @@ function start() {
   }
   sync();
 }
-function openApp() { $('nav').hidden = false; custSwitch(); go(view, GO && GO[1]); }
+function openApp() { if (!ONE) { $('nav').hidden = false; custSwitch(); } go(view, GO && GO[1]); }
 const PEEK = !!BOOT.peek;
 const COPY = 'profitgym_copy', KARTE_MS = 10 * 60000;
 const jst = t => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
@@ -580,13 +590,14 @@ document.querySelectorAll('nav button').forEach(b => { b.onclick = () => go(b.da
 const sub = { meal: 'in', train: 'see', body: 'in' };
 const GO = { meal: ['meal', 'in'], body: ['body', 'in'], move: ['train', 'in'] }[BOOT.go];
 if (GO) view = GO[0];
-const backBtn = () => '<button type="button" class="goback">← 戻る</button>';
+const ONE = !!(BOOT.line && GO);
+const backBtn = () => '<button type="button" class="goback">' + (ONE ? '← LINEに戻る' : '← 戻る') + '</button>';
 function seg(v) {
   return '<div class="seg" data-for="' + v + '"><button type="button" data-s="in" class="' + (sub[v] === 'in' ? 'on' : '') + '">✏️ 入れる</button>'
     + '<button type="button" data-s="see" class="' + (sub[v] === 'see' ? 'on' : '') + '">📖 これまでの記録</button></div>';
 }
 function bindSeg(v, render) {
-  document.querySelector('#v-' + v + ' .goback').onclick = () => go('home');
+  document.querySelector('#v-' + v + ' .goback').onclick = e => { if (ONE) closeLine(e.currentTarget); else go('home'); };
   document.querySelectorAll('.seg[data-for="' + v + '"] button').forEach(b => { b.onclick = () => { sub[v] = b.dataset.s; say(''); mealSaved = ''; render(); window.scrollTo(0, 0); }; });
 }
 function go(v, s) {
