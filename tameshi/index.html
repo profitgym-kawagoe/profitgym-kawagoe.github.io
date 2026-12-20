@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<!-- このファイルは道具で作った写し。直すときは元のファイルを直して作り直す -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>PROFIT GYM</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PROFIT GYM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#1E2D4F">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<script>
+(function () {
+  var EXEC = 'https://script.google.com/macros/s/AKfycbwNGQ4ufZPlRz_kjRovIk6EdhUi2gB6k9csMs-y93xUjMOP0ER4CZr6LNb7LKNkkJa3sg/exec';
+  var NET = '通信が途切れました。電波のよい所で、もう一度お試しください。';
+  var NET_BOOK = '通信が途切れたため、受け付けられたか分かりません。「戻る」を押し、「予約の変更・キャンセルはこちら」から、ご予約が入っているかお確かめください。';
+  var BOOK = ['book', 'changeBooking', 'cancelBooking', 'addWaitlist'];
+  var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan', 'logStep', 'lineJoin']);
+  var early = {}, bye = false;
+  function leave(e) { bye = e.type === 'pagehide' || document.hidden; }
+  window.addEventListener('pagehide', leave); window.addEventListener('pageshow', leave); document.addEventListener('visibilitychange', leave);
+  function later() {
+    try { fetch(EXEC, { method: 'POST', body: '{"f":"later","a":[]}', credentials: 'omit', keepalive: true }).catch(function () {}); } catch (e) {}
+  }
+  function post(f, a, ms) {
+    var c = window.AbortController ? new AbortController() : null, body = JSON.stringify({ f: f, a: a });
+    return new Promise(function (ok, ng) {
+      var t = setTimeout(function () { ng(new Error(NET)); if (c) c.abort(); }, ms);
+      fetch(EXEC, { method: 'POST', body: body, credentials: 'omit', keepalive: f === 'logStep' || bye && body.length < 20000, signal: c ? c.signal : undefined })
+        .then(function (r) { return r.json(); })
+        .then(function (x) { clearTimeout(t); if (x && x.late) later(); if (x && 'ok' in x) ok(x); else ng(new Error(NET)); }, function () { clearTimeout(t); ng(new Error(NET)); });
+    });
+  }
+  function read(f, a) {
+    return new Promise(function (ok, ng) {
+      var n = 0, open = 0, done = false, ts = [];
+      function end(fn, v) { if (done) return; done = true; ts.forEach(clearTimeout); fn(v); }
+      function go() {
+        if (done || n === 3) return;
+        n++; open++;
+        post(f, a, 30000).then(function (x) { end(ok, x); }, function (e) {
+          open--;
+          if (n < 3) ts.push(setTimeout(go, 600)); else if (!open) end(ng, e);
+        });
+      }
+      go();
+      ts.push(setTimeout(go, 4000), setTimeout(go, 9000));
+    });
+  }
+  function save(f, a) {
+    return post(f, a, 60000).catch(function (e) { throw BOOK.indexOf(f) < 0 ? e : new Error(NET_BOOK); });
+  }
+  function call(f, a) {
+    var k = JSON.stringify([f, a]), p = early[k];
+    delete early[k];
+    return p || (SAVE.indexOf(f) < 0 ? read : save)(f, a);
+  }
+  function runner(ok, ng) {
+    return new Proxy({}, { get: function (_, f) {
+      if (f === 'withSuccessHandler') return function (h) { return runner(h, ng); };
+      if (f === 'withFailureHandler') return function (h) { return runner(ok, h); };
+      return function () {
+        if (f === 'later') { later(); return; }
+        call(f, [].slice.call(arguments)).then(function (x) { if (x.ok) { if (ok) ok(x.r); } else if (ng) ng(new Error(x.e)); },
+          function (e) { if (ng) ng(e); });
+      };
+    } });
+  }
+  window.google = { script: { run: runner() } };
+  window.EXEC = EXEC;
+  window.ahead = function (f, a) { var p = early[JSON.stringify([f, a])] = read(f, a); p.catch(function () {}); };
+})();
+(function () {
+  var q = new URLSearchParams(location.search), me = q.get('me') || '', peek = q.get('peek') === '1', leave = '';
+  // お店のLINEのメニューから来たとき（line/ が印を付ける）は、LINEの中のまま開く。リンクをLINEで送ってもらった方は、今までどおり、いつものブラウザーで開き直す（ホーム画面に追加するため）
+  var inLine = q.get('in') === 'line', go = q.get('go') || '';
+  try { if (inLine) sessionStorage.setItem('profitgym_line', '1'); else inLine = sessionStorage.getItem('profitgym_line') === '1'; } catch (e) {}
+  if (!inLine && / Line\//i.test(navigator.userAgent) && !/openExternalBrowser=1/.test(location.search)) {
+    leave = location.pathname + (location.search ? location.search + '&' : '?') + 'openExternalBrowser=1';
+  }
+  try {
+    if (!me) me = localStorage.getItem('profitgym_me') || '';
+    else if (!peek && me !== 'staff') localStorage.setItem('profitgym_me', me);
+  } catch (e) {}
+  if (me === 'staff') leave = EXEC + '?me=staff';
+  window.ME = /^[A-Za-z0-9]+$/.test(me) && me !== 'staff' ? me : '';
+  window.BOOT = { copy: true, peek: peek, line: inLine, go: /^(meal|body|move)$/.test(go) ? go : '', book: 'yoyaku/?' + (peek ? 'peek=1&' : '') + 'bk=',
+    noKey: 'このページは会員様専用です。ジムでトレーナーが見せるQRコードを、スマホのカメラで読み取ってください。' };
+  if (leave) location.replace(leave);
+  else if (ME) { ahead('myData', [ME, peek]); ahead('myBooking', [ME]); }
+})();
+</script>
+<style>
+  :root{--navy:#1E2D4F;--coral:#F26D50;--cream:#F7F0E6;--beige:#EAD9C3;--line:#e4ddd2;--muted:#6b6b6b;--ok:#2e7d5b}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;color:#1d1d1d;background:var(--cream);line-height:1.6;padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+  header{background:var(--navy);color:#fff;padding:12px 16px;position:relative}
+  .help{display:none;position:absolute;right:12px;top:50%;transform:translateY(-50%);background:#fff;color:var(--navy);border-radius:20px;padding:8px 14px;font-size:14px;font-weight:bold;text-decoration:none;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+  body[data-key="staff"] .help{display:inline-block}
+  .upd{position:absolute;right:12px;top:50%;transform:translateY(-50%);max-width:55%;padding:8px 0;border:0;background:none;color:#fff;font-family:inherit;font-size:12px;text-align:right;opacity:.85}
+  .logo{font-weight:800;font-size:20px;letter-spacing:.04em}
+  .logo span{color:var(--coral)}
+  .sub-title{font-size:12px;opacity:.85}
+  main{max-width:560px;margin:0 auto;padding:14px}
+  h2{font-size:18px;margin:6px 0 12px;color:var(--navy)}
+  h3{font-size:15px;margin:0 0 8px;color:var(--navy)}
+  .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;border:1px solid var(--line)}
+  .muted{color:var(--muted);font-size:12px}
+  .big{font-size:30px;font-weight:800;color:var(--navy);line-height:1.2}
+  .big small{font-size:14px;font-weight:700}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+  .kpi .v{font-size:20px;font-weight:800;color:var(--navy);line-height:1.3}
+  .kpi .v.down{color:var(--ok)}
+  .kpi .s{font-size:11px;color:var(--muted)}
+  .btn{display:block;width:100%;padding:13px;border-radius:10px;border:0;background:var(--coral);color:#fff;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;text-align:center;text-decoration:none}
+  .btn.navy{background:var(--navy)}
+  .btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+  .btn.small{display:inline-block;width:auto;padding:7px 12px;font-size:13px}
+  .btn:disabled{opacity:.5}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .row > *{flex:1}
+  #msg{margin:0 0 12px;font-weight:700;color:var(--navy)}
+  #msg:empty{display:none}
+  #msg.err{color:#b3261e}
+  nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;border:0;background:none;padding:8px 0 10px;font-family:inherit;font-size:12px;color:var(--muted);cursor:pointer;position:relative}
+  nav button b{display:block;font-size:20px;line-height:1.2}
+  nav button.on{color:var(--navy);font-weight:700}
+  .dot{position:absolute;top:4px;left:58%;background:var(--coral);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;font-weight:700}
+  .dates{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px}
+  .date{flex:0 0 auto;min-width:56px;padding:6px 4px;border-radius:10px;border:1px solid var(--line);background:#fff;text-align:center;cursor:pointer;font-family:inherit;font-size:13px;color:var(--navy)}
+  .date.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .date .ck{font-size:11px;color:var(--ok)}
+  .date.on .ck{color:#bfe8d4}
+  .meal{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:#fffdf9}
+  .meal-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .meal-h b{color:var(--navy);font-size:15px;flex:0 0 auto}
+  input,textarea,select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff}
+  input[type=time]{width:auto;padding:6px 8px;font-size:15px}
+  textarea{min-height:64px;resize:vertical}
+  label.f{display:block;font-size:13px;font-weight:700;margin:10px 0 4px;color:var(--navy)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:16px;padding:4px 10px;font-size:13px;cursor:pointer;font-family:inherit;color:#333}
+  .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .scale{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+  .scale button{padding:7px 0;border:1px solid var(--line);background:#fff;border-radius:6px;font-family:inherit;font-size:13px;cursor:pointer}
+  .scale button.on{background:var(--coral);border-color:var(--coral);color:#fff;font-weight:700}
+  .photos{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .ph{width:72px;height:72px;border-radius:8px;object-fit:cover;background:var(--beige);border:1px solid var(--line);cursor:pointer}
+  .ph-add{width:72px;height:72px;border-radius:8px;border:1px dashed var(--navy);background:#fff;color:var(--navy);font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+  .ph-wrap{position:relative}
+  .ph-wrap.up:after{content:"送信中";position:absolute;left:1px;right:1px;bottom:1px;font-size:10px;text-align:center;background:rgba(30,45,79,.75);color:#fff;border-radius:0 0 8px 8px;pointer-events:none}
+  .ph-x{position:absolute;top:-6px;right:-6px;background:#b3261e;color:#fff;border:0;border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer;line-height:20px;padding:0}
+  .rec{border-left:4px solid var(--beige);padding:6px 10px;margin:10px 0;font-size:14px;white-space:pre-line}
+  .rec .d{font-weight:700;color:var(--navy)}
+  .bubble{background:#eef4ff;border-radius:10px;padding:10px 12px;margin-top:6px;font-size:14px;white-space:pre-line;position:relative}
+  .bubble .who{font-size:11px;color:var(--navy);font-weight:700;display:block}
+  .new{background:var(--coral);color:#fff;border-radius:8px;font-size:10px;padding:1px 6px;margin-left:6px;font-weight:700}
+  .tip summary{font-weight:700;color:var(--navy);cursor:pointer;padding:4px 0}
+  .tip ul{margin:6px 0 6px 0;padding-left:18px;font-size:14px}
+  .tip p{font-size:14px;margin:6px 0}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:400;font-size:12px}
+  .up{color:#b3261e;font-size:11px}.dn{color:var(--ok);font-size:11px}
+  .best{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .best:last-child{border-bottom:0}
+  .best .n{font-weight:700}
+  .best .k{font-weight:800;color:var(--navy);font-size:16px;white-space:nowrap}
+  .best .g{color:var(--ok);font-size:12px;font-weight:700;margin-left:4px}
+  details.sess{border-bottom:1px solid var(--line);padding:6px 0}
+  details.sess summary{cursor:pointer;font-size:14px;color:var(--navy);font-weight:700}
+  .sess .it{font-size:14px;padding:2px 0 2px 8px;display:flex;justify-content:space-between}
+  .hw{white-space:pre-line;font-size:14px}
+  .ok-card{border-color:var(--ok)}
+  .copybox{width:100%;min-height:120px;font-size:13px;margin-top:8px}
+  .note{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(82px + env(safe-area-inset-bottom));z-index:8;width:max-content;max-width:min(92%,520px);padding:10px 18px;border-radius:20px;background:var(--navy);color:#fff;font-size:14px;font-weight:700;text-align:center;text-wrap:balance;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none}
+  body[data-key="staff"] .note{bottom:18px}
+  .note.err{background:#b3261e;pointer-events:auto}
+  .note button{margin:8px 4px 0;padding:9px 16px;border:0;border-radius:18px;background:#fff;color:#b3261e;font:inherit;cursor:pointer}
+  .note button + button{background:none;color:#fff;text-decoration:underline}
+  .viewer{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:9}
+  .viewer img{max-width:96%;max-height:90%}
+  .sw{display:flex;gap:0;margin:0 0 12px;border:2px solid var(--navy);border-radius:10px;overflow:hidden}
+  .sw a{flex:1;text-align:center;padding:11px 4px;font-weight:700;text-decoration:none;color:var(--navy);background:#fff;font-size:15px}
+  .sw a.on{background:var(--navy);color:#fff}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs button{flex:1;padding:9px;border-radius:8px;border:1px solid var(--navy);background:#fff;color:var(--navy);font-weight:700;cursor:pointer;font-family:inherit}
+  .tabs button.on{background:var(--navy);color:#fff}
+  .person{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+  .person .nm{font-weight:700;flex:1 1 140px}
+  .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:8px;background:#999;color:#fff;margin-left:4px}
+  .badge.ok{background:var(--ok)}.badge.co{background:var(--coral)}
+  .quick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .trow{border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0;background:#fffdf9}
+  .trow .row > .tx{flex:0 0 36px;height:40px;border:1px solid #b3261e;color:#b3261e;background:#fff;border-radius:8px;font-size:16px;cursor:pointer}
+  .tnum{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:6px 0}
+  .tnum label{font-size:11px;color:var(--muted);display:block}
+  .tm{font-size:14px;padding:7px 9px}
+  .person .btn.small{padding:6px 9px;font-size:12px}
+  .pr-card{border:2px solid #e8b100;background:#fffbea}
+  .pr-card h3{color:#8a6a00}
+  .coach{border:2px solid var(--coral);background:#fff6f3}
+  .ch{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .ch span{white-space:nowrap}
+  .cg{color:var(--coral);font-size:16px}
+  .tips{margin-top:10px;font-size:14px;line-height:1.8}
+  .back{background:none;border:0;color:var(--navy);font-family:inherit;font-size:14px;cursor:pointer;padding:4px 0;text-decoration:underline}
+  .goback{display:inline-block;border:2px solid var(--navy);background:#fff;color:var(--navy);border-radius:12px;padding:10px 18px;margin:0 0 12px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+  .seg{display:flex;background:#fff;border:2px solid var(--navy);border-radius:12px;overflow:hidden;margin-bottom:14px}
+  .seg button{flex:1;padding:11px 2px;border:0;background:#fff;color:var(--navy);font-weight:700;font-family:inherit;font-size:15px;cursor:pointer}
+  .seg button + button{border-left:1px solid var(--navy)}
+  .seg button.on{background:var(--navy);color:#fff}
+  .seg.four button{font-size:13px;padding:10px 2px}
+  .seg.five button{font-size:12px;padding:10px 1px;line-height:1.3}
+  .go3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .go3 button{background:#fff;border:2px solid var(--navy);border-radius:14px;padding:14px 4px 10px;font-family:inherit;font-weight:700;color:var(--navy);font-size:14px;cursor:pointer;line-height:1.4}
+  .go3 button b{display:block;font-size:30px;line-height:1.2}
+  .go3 button .ck{display:block;font-size:11px;color:var(--ok);font-weight:700}
+  .prow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+  .prow:active{background:var(--cream)}
+  .prow .nm{font-weight:700;font-size:16px;color:var(--navy)}
+  .prow .arrow{font-size:22px;color:var(--navy);font-weight:700}
+  .pinfo{font-size:13px;color:var(--muted);margin:-6px 0 12px}
+  .addbox summary{font-weight:700;color:var(--navy);cursor:pointer}
+  .bigph{width:116px;height:116px}
+  .lg{padding:8px 0;border-bottom:1px solid var(--line)}
+  .lg-h{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+  .lg-ok{color:var(--ok);font-weight:700}
+  .lg-bar{height:10px;background:var(--beige);border-radius:6px;overflow:hidden;margin:6px 0 4px}
+  .lg-bar i{display:block;height:100%;background:var(--coral);border-radius:6px}
+  .gp{border:2px solid var(--navy)}
+  .gp-f{font-size:19px;font-weight:700;color:var(--navy);margin:2px 0 10px;overflow-wrap:anywhere}
+  .gp-m{font-size:16px;font-weight:700;margin:2px 0 8px;overflow-wrap:anywhere}
+  .lg-add{font-weight:700;color:var(--navy);cursor:pointer;margin-top:8px}
+  .mrow{font-size:14px;margin:6px 0;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .meal .mc{margin-top:8px;font-size:15px;padding:7px 10px;background:#f7f9fc}
+  .qbox{border:2px solid var(--coral)}.qbox h3{color:var(--coral)}
+  .askq{background:#fff3ef;border-left:4px solid var(--coral);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:15px;white-space:pre-line}
+  .mcm{color:#5a6b85;font-size:13px;margin-top:2px}
+  .qrview{position:fixed;inset:0;background:#fff;z-index:10;overflow:auto}
+  .qrin{max-width:420px;margin:0 auto;padding:20px;text-align:center}
+  .qrin img{width:260px;height:260px;image-rendering:pixelated;margin:8px auto;display:block}
+  .qrin ol{text-align:left;font-size:15px;padding-left:22px}
+  footer{text-align:center;font-size:11px;color:var(--muted);padding:10px}
+  .bell{display:none;align-items:center;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:#FFF3EF;border-bottom:2px solid #F26D50;font-size:14px;color:#1E2D4F}
+  .bell b{flex:1 1 auto;line-height:1.4}
+  .bell button{font:inherit;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+  .bell .on{background:#F26D50;color:#fff;font-weight:700}
+  .bell .x{background:transparent;color:#888;padding:8px 6px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body data-line="https://lin.ee/JWS28nH">
+<div class="bell" id="bell"><b>🔔 トレーナーのアドバイスが届いたら、スマホにお知らせします</b><button class="on" id="bellOn" type="button">オンにする</button><button class="x" id="bellX" type="button" aria-label="閉じる">✕</button></div>
+<header>
+  <div class="logo">PROFIT <span>GYM</span></div>
+  <div class="sub-title" id="subTitle">マイページ</div>
+  <button class="upd" id="upd" type="button" hidden></button>
+</header>
+<main>
+  <div class="sw" id="swBar" hidden><a href="#" target="_top">📅 予約</a><a href="#" target="_top" class="on">💪 記録・食事</a></div>
+  <p id="msg"></p>
+  <section id="loading"><div class="card">読み込んでいます…</div></section>
+  <section id="fail" hidden>
+    <div class="card">
+      <p id="failText"></p>
+      <button class="btn navy" id="retry" type="button" hidden style="margin-bottom:10px">もう一度読み込む</button>
+      <a class="btn" href="https://lin.ee/JWS28nH">お店のLINEを開く</a>
+    </div>
+  </section>
+  <section id="v-home" hidden></section>
+  <section id="v-meal" hidden></section>
+  <section id="v-body" hidden></section>
+  <section id="v-train" hidden></section>
+</main>
+<nav id="nav" hidden>
+  <button type="button" data-v="home" class="on"><b>⌂</b>ホーム</button>
+  <button type="button" data-v="meal"><b>🍚</b>食事<span class="dot" id="dotMeal" hidden></span></button>
+  <button type="button" data-v="train"><b>🏃</b>運動</button>
+  <button type="button" data-v="body"><b>⚖️</b>体組成</button>
+</nav>
+<div id="note" class="note" role="status" hidden><span id="noteText"></span><div id="noteBtns" hidden><button type="button" id="noteGo">もう一度送る</button><button type="button" id="noteNo">やめる</button></div></div>
+<div id="viewer" class="viewer" hidden><img id="viewerImg" alt=""></div>
+<div id="qrView" class="qrview" hidden></div>
+<footer>PROFIT GYM 川越市駅本店</footer>
+<script>
+const KEY = window.ME;
+const LINE_URL = document.body.dataset.line || '';
+const SAVED = 'profitgym_staff_code';
+const APP_HOME = 'https://profitgym-kawagoe.github.io/';
+const MEALS = ['朝', '昼', '夕', '間食'];
+const MEAL_NAME = { '朝': '朝食', '昼': '昼食', '夕': '夕食', '間食': '間食' };
+const PLACES = ['自宅', '職場', '外食', 'コンビニ'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const say = (t, err) => { $('msg').textContent = t || ''; $('msg').className = err ? 'err' : ''; if (t) window.scrollTo(0, 0); };
+const NUMS = ['w', 'fat', 'muscle', 'visceral', 'kg', 'reps', 'sets', 'weight', 'steps', 'stress', 'hunger', 'goalWeight', 'height', 'goalFat'];
+function fixNulls(x) {
+  if (Array.isArray(x)) { x.forEach(fixNulls); return x; }
+  if (x && typeof x === 'object') {
+    const isRec = NUMS.some(k => k in x) || x.d !== undefined || x.name !== undefined;
+    if (isRec) NUMS.forEach(k => { if (x[k] === undefined) x[k] = null; });
+    Object.keys(x).forEach(k => { if (x[k] && typeof x[k] === 'object') fixNulls(x[k]); });
+  }
+  return x;
+}
+const run = (ok, ng) => google.script.run.withSuccessHandler(r => ok(fixNulls(r))).withFailureHandler(ng || (e => say(e.message, true)));
+const tidy = () => { try { google.script.run.withFailureHandler(() => {}).later(); } catch (e) {} };
+const md = s => { const p = s.split('-'); return Number(p[1]) + '/' + Number(p[2]); };
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const wd = s => WD[new Date(s.replace(/-/g, '/')).getDay()];
+const r1 = n => Math.round(n * 10) / 10;
+const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(r1(n));
+const photoCache = {};
+let D = null, view = 'home', form = null, pickDate = null, code = '', S = null;
+function show(id) {
+  ['loading', 'fail', 'v-home', 'v-meal', 'v-body', 'v-train', 's-login', 's-app', 's-person'].forEach(x => { if ($(x)) $(x).hidden = x !== id; });
+}
+function fail(t, again) { $('failText').textContent = t; $('retry').hidden = !again; $('nav').hidden = true; show('fail'); }
+$('retry').onclick = () => { show('loading'); start(); };
+function shrink(file) {
+  return new Promise((ok, ng) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 900, sc = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.75));
+    };
+    img.onerror = () => ng(new Error('写真を読み込めませんでした。'));
+    img.src = url;
+  });
+}
+const PHOTOS = BOOT.copy && !BOOT.peek && window.caches ? caches.open('profitgym_photos') : null;
+if (PHOTOS) PHOTOS.catch(() => {});
+function keepPhoto(id, data) {
+  photoCache[id] = data;
+  if (PHOTOS) PHOTOS.then(c => c.put('photo/' + id, new Response(data))).catch(() => {});
+}
+function loadPhoto(img, id, staff) {
+  if (photoCache[id]) { img.src = photoCache[id]; return; }
+  const done = d => { photoCache[id] = d; img.src = d; };
+  if (staff) { run(done, () => {}).staffPhoto(code, id); return; }
+  const ask = () => run(d => { keepPhoto(id, d); img.src = d; }, () => {}).getPhoto(KEY, id);
+  if (PHOTOS) PHOTOS.then(c => c.match('photo/' + id)).then(r => r ? r.text().then(done) : ask()).catch(ask); else ask();
+}
+function trimPhotos() {
+  if (!PHOTOS) return;
+  const use = {};
+  D.records.filter(r => dayNum(D.today) - dayNum(r.d) <= D.editDays).forEach(r => MEALS.forEach(m => ((r.meals[m] || {}).ph || []).forEach(id => { use[id] = true; })));
+  PHOTOS.then(c => c.keys().then(list => list.forEach(q => { if (!use[q.url.split('/').pop()]) c.delete(q); }))).catch(() => {});
+}
+function openViewer(src) { if (!src) return; $('viewerImg').src = src; $('viewer').hidden = false; }
+$('viewer').onclick = () => { $('viewer').hidden = true; };
+function copyText(text, box) {
+  box.value = text; box.hidden = false;
+  box.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).then(() => say('コピーしました'), () => say('下の文を長押ししてコピーしてください'));
+  else say(ok ? 'コピーしました' : '下の文を長押ししてコピーしてください');
+}
+const bookLink = go => (BOOT.book || $('swBar').children[0].href.split('?')[0] + '?bk=') + KEY + (go ? '&go=' + go : '');
+function custSwitch() {
+  const a = $('swBar').children;
+  a[0].href = bookLink('');
+  a[1].removeAttribute('target'); a[1].href = '#';
+  a[1].onclick = e => { e.preventDefault(); go('home'); };
+  $('swBar').hidden = false;
+}
+function start() {
+  if (KEY === 'staff') return staffStart();
+  if (!KEY) return fail(BOOT.noKey || 'リンクが正しくありません。お店のLINEでお問い合わせください。');
+  if (BOOT.D && !D) {
+    setD(fixNulls(BOOT.D)); lastSync = Date.now();
+    openApp();
+    run(setB, bookFail).myBooking(KEY);
+    karteSync();
+    return;
+  }
+  const c = D ? null : readCopy();
+  if (c) { PPL[SK] = { at: 0, D: c.D }; useD(); B = c.B; openApp(); }
+  const soon = c && c.left ? c.left + 8000 - Date.now() : 0;
+  if (soon > 0 && soon <= 8000) {
+    fresh = false; upd('更新中…'); run(() => {}, () => {}).myData(KEY, PEEK);
+    setTimeout(sync, soon);
+    return;
+  }
+  sync();
+}
+function openApp() { $('nav').hidden = false; custSwitch(); go(view, GO && GO[1]); }
+const PEEK = !!BOOT.peek;
+const COPY = 'profitgym_copy', KARTE_MS = 10 * 60000;
+const jst = t => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
+let fresh = true;
+let gotAt = 0;
+let syncing = null, lastSync = 0;
+let ver = 0;
+let dirty = false;
+let saving = 0;
+function readCopy() {
+  if (!BOOT.copy || PEEK) return null;
+  try {
+    const c = JSON.parse(localStorage.getItem(COPY) || 'null');
+    if (!c || c.key !== KEY || !c.D || !c.D.records) return null;
+    const now = Date.now();
+    c.D.today = jst(now);
+    if (c.B) {
+      c.B.list = c.B.list.filter(x => x.start > now);
+      c.B.list.forEach(x => { x.tomorrow = jst(x.start) === jst(now + 86400000); });
+      c.B.quota = c.B.quota.filter(q => q.ym >= c.D.today.slice(0, 7));
+    }
+    return c;
+  } catch (e) { return null; }
+}
+function keepCopy(left) {
+  if (!BOOT.copy || PEEK || STAFF) return;
+  try { localStorage.setItem(COPY, JSON.stringify({ key: KEY, D: left ? D : (PPL[''] || {}).D, B: B, left: left })); } catch (e) {}
+}
+const PPL = {};
+const WAIT = [];
+function useD() {
+  const x = PPL[SK], w = WAIT.filter(o => o.k === SK);
+  gotAt = x.at; D = w.length ? JSON.parse(JSON.stringify(x.D)) : x.D;
+  w.forEach(o => o.put());
+}
+function setD(d) { PPL[SK] = { at: Date.now(), D: d }; useD(); ver++; fresh = true; keepCopy(); }
+function renew(d) { const old = D; setD(d); if (!sameAs(old, D)) redraw(); }
+function setB(b) {
+  const changed = !B || !sameAs(b, B);
+  B = b; keepCopy();
+  if (changed && view === 'home' && $('bookCard')) $('bookCard').innerHTML = bookHtml();
+}
+let bookNg = false;
+function bookFail() { bookNg = true; if (!B && $('bookCard')) $('bookCard').innerHTML = bookHtml(); }
+const sameAs = (a, b) => { const f = x => JSON.stringify(x, (k, v) => k === 'karteAt' || k === 'row' ? undefined : v); return f(a) === f(b); };
+function upd(t) { $('upd').textContent = t; $('upd').hidden = !t; }
+$('upd').onclick = () => { if (!syncing) sync(); };
+function sync() {
+  if (syncing) return syncing;
+  fresh = false; lastSync = Date.now();
+  const v = ver;
+  if (D) upd('更新中…');
+  bookNg = false;
+  run(setB, bookFail).myBooking(KEY);
+  syncing = new Promise((ok, ng) => run(ok, ng).myData(KEY, PEEK)).then(d => {
+    syncing = null; upd('');
+    if (v !== ver) return;
+    if (D) renew(d); else { setD(d); openApp(); }
+    karteSync();
+    slotsAhead();
+    trimPhotos();
+  }, e => {
+    syncing = null;
+    const dead = /このリンクは|リンクが正しく/.test(e.message);
+    if (dead) { try { localStorage.removeItem(COPY); if (BOOT.line) localStorage.removeItem('profitgym_me'); } catch (x) {} }
+    upd('');
+    if (dead || !D) fail(e.message, !dead); else upd('前回の内容です（押すと更新）');
+    throw e;
+  });
+  syncing.catch(() => {});
+  return syncing;
+}
+const latest = () => fresh ? Promise.resolve() : STAFF ? opening : sync();
+function slotsAhead() {
+  if (!BOOT.copy || PEEK) return;
+  google.script.run.withSuccessHandler(r => { try { localStorage.setItem('profitgym_slots', JSON.stringify({ at: Date.now(), r: r })); } catch (e) {} })
+    .withFailureHandler(() => {}).bookStart('', '');
+}
+let savedAt = 0;
+function save(btn, o) {
+  const card = btn.closest('.card,section'), last = WAIT[WAIT.length - 1];
+  savedAt = Date.now();
+  if (card) card.querySelectorAll('input:not([type=file]),textarea').forEach(x => { x.defaultValue = x.value; });
+  if (!last || last.k !== SK || last.send.sig !== o.send.sig) WAIT.push(Object.assign({ k: SK, who: STAFF ? P.name + ' 様：' : '', n: 0 }, o));
+  dirty = leftover(true);
+  say(''); useD(); pump();
+}
+const to = (staffFn, myFn, ...a) => {
+  const k = SK;
+  return Object.assign((ok, ng) => STAFF ? run(ok, ng)[staffFn](code, k, ...a) : run(ok, ng)[myFn](KEY, ...a), { sig: JSON.stringify([staffFn || myFn, a]) });
+};
+const leftover = day => Array.from(document.querySelectorAll('main input:not([type=file]),main textarea')).some(x => x.offsetParent && x.value !== x.defaultValue && (day || x.type !== 'date'))
+  || !!$('sRows') && rowsText() !== trBase || view === 'meal' && sub.meal === 'in' && JSON.stringify(form) !== JSON.stringify(formBase);
+document.querySelector('main').addEventListener('click', e => { if (Date.now() - savedAt < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+let sendingNow = 0, said = [];
+let giveUp = () => {};
+function pump() {
+  const w = WAIT[0];
+  if (!w || sendingNow) return;
+  sendingNow = Date.now(); w.ng = ''; note('保存しています…');
+  let open = true;
+  const end = f => x => { if (open) { open = false; clearTimeout(slow); sendingNow = 0; f(x); } };
+  giveUp = end(e => {
+    if (++w.n % 2) { setTimeout(pump, 1500); return; }
+    w.ng = /network|HTTP/i.test(e.message) ? '通信が途切れました。電波のよい所で、もう一度送ってください。' : e.message;
+    note(w.who + 'まだ保存できていません。\n' + w.ng);
+  });
+  const slow = setTimeout(() => giveUp(new Error('返事がありませんでした。')), 70000);
+  w.send(end(d => {
+    WAIT.shift();
+    if (w.k === SK) renew(d); else PPL[w.k] = { at: Date.now(), D: d };
+    said.push((w.k === SK ? '' : w.who) + w.text(d));
+    if (WAIT.length) { pump(); return; }
+    note('✓ ' + said.join('\n✓ ') + (w.k === SK && leftover() ? '\n続きを書いたら、もう一度「保存」を押してください' : '')); said = [];
+  }), giveUp);
+}
+let noteOff = 0;
+function note(t) {
+  const w = WAIT[0], ng = !!w && !!w.ng;
+  clearTimeout(noteOff);
+  $('noteText').textContent = t; $('noteBtns').hidden = !ng;
+  $('note').className = ng ? 'note err' : 'note'; $('note').hidden = false;
+  if (!w) noteOff = setTimeout(() => { $('note').hidden = true; }, /🏆/.test(t) ? 10000 : 4000);
+  if ($('savedTitle')) $('savedTitle').textContent = mealTitle();
+}
+$('noteGo').onclick = () => pump();
+$('noteNo').onclick = () => {
+  const w = WAIT.shift();
+  $('note').hidden = true; mealSaved = ''; said = [];
+  if (w.k === SK) { useD(); redraw(); }
+  pump();
+};
+window.addEventListener('online', () => pump());
+window.addEventListener('beforeunload', e => { if (WAIT.length > 1 || (WAIT[0] && WAIT[0].ng)) { e.preventDefault(); e.returnValue = ''; } });
+function sendRest(e) {
+  const bye = e.type === 'pagehide';
+  if (bye && WAIT.length) keepCopy(Date.now());
+  WAIT.forEach((w, i) => { if (!w.out && (i || bye)) { w.out = true; w.send(() => {}, () => {}); } });
+}
+window.addEventListener('pagehide', sendRest);
+function karteSync() {
+  if (PEEK || !D.karteAt || Date.now() - D.karteAt < KARTE_MS) return;
+  const v = ver;
+  run(d => {
+    if (!d) { D.karteAt = Date.now(); return; }
+    if (v !== ver) { sync(); return; }
+    renew(d);
+  }, () => {}).myKarteSync(KEY);
+}
+const still = f => { const y = window.scrollY; f(); window.scrollTo(0, y); };
+const typing = () => dirty || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+function redraw() {
+  $('dotMeal').hidden = !D.newComments; $('dotMeal').textContent = D.newComments || '';
+  if (typing() || saving || (STAFF ? $('s-person').hidden : (view === 'body' || view === 'train') && sub[view] === 'in')) return;
+  still(STAFF ? renderPerson : VIEWS[view]);
+}
+document.querySelector('main').addEventListener('input', () => { dirty = true; });
+document.querySelector('main').addEventListener('click', e => {
+  if (e.target.closest('summary,.mp,.scale button,.ph-x,.tx,.q,#chFill,[id$="Add"],[id$="Prev"],[id$="GpMore"]')) dirty = true;
+});
+function comeBack(ms) {
+  if (STAFF) { if (S && !$('s-app').hidden && Date.now() - staffAt > ms) reloadStaff(); return; }
+  if (!D || Date.now() - lastSync < ms) return;
+  if (D.today !== jst(Date.now()) && !dirty) {
+    D.today = jst(Date.now()); pickDate = moveDate = null;
+    if (!saving && (view === 'body' || view === 'train') && sub[view] === 'in') still(VIEWS[view]); else redraw();
+  }
+  sync();
+}
+document.addEventListener('visibilitychange', e => {
+  if (document.hidden) { sendRest(e); return; }
+  if (sendingNow && Date.now() - sendingNow > 30000) giveUp(new Error('返事がありませんでした。'));
+  pump(); comeBack(5 * 60000);
+});
+window.addEventListener('pageshow', e => { if (e.persisted) comeBack(0); });
+document.querySelectorAll('nav button').forEach(b => { b.onclick = () => go(b.dataset.v); });
+const sub = { meal: 'in', train: 'see', body: 'in' };
+const GO = { meal: ['meal', 'in'], body: ['body', 'in'], move: ['train', 'in'] }[BOOT.go];
+if (GO) view = GO[0];
+const backBtn = () => '<button type="button" class="goback">← 戻る</button>';
+function seg(v) {
+  return '<div class="seg" data-for="' + v + '"><button type="button" data-s="in" class="' + (sub[v] === 'in' ? 'on' : '') + '">✏️ 入れる</button>'
+    + '<button type="button" data-s="see" class="' + (sub[v] === 'see' ? 'on' : '') + '">📖 これまでの記録</button></div>';
+}
+function bindSeg(v, render) {
+  document.querySelector('#v-' + v + ' .goback').onclick = () => go('home');
+  document.querySelectorAll('.seg[data-for="' + v + '"] button').forEach(b => { b.onclick = () => { sub[v] = b.dataset.s; say(''); mealSaved = ''; render(); window.scrollTo(0, 0); }; });
+}
+function go(v, s) {
+  if (s) sub[v] = s;
+  else if (v === 'meal' && D.newComments) sub.meal = 'see';
+  view = v; say(''); mealSaved = '';
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('dotMeal').hidden = !D.newComments; $('dotMeal').textContent = D.newComments || '';
+  VIEWS[v]();
+  show('v-' + v);
+  window.scrollTo(0, 0);
+}
+const VIEWS = { home: renderHome, meal: renderMeal, body: renderBody, train: renderTrain };
+function weights() {
+  const m = {};
+  D.body.forEach(b => { if (b.w !== null && (!m[b.d] || b.by !== 'お客様')) m[b.d] = { d: b.d, w: b.w, gym: b.by !== 'お客様' }; });
+  D.records.forEach(r => { if (r.weight) m[r.d] = { d: r.d, w: r.weight, gym: false }; });
+  return Object.keys(m).sort().map(k => m[k]);
+}
+function renderHome() {
+  dirty = false;
+  const ws = weights();
+  const first = ws[0], last = ws[ws.length - 1];
+  const today = D.records.filter(r => r.d === D.today)[0];
+  const latestComment = D.records.filter(r => r.comment)[0];
+  const trToday = D.sessions.some(s => s.d === D.today) || moved(today), bdToday = D.body.some(b => b.d === D.today);
+  const ck = on => on ? '<span class="ck">✓今日入れた</span>' : '<span class="ck">&nbsp;</span>';
+  let h = installHtml() + goalPlanHtml('c') + '<div id="bookCard">' + bookHtml() + '</div><div class="go3">'
+    + '<button type="button" data-go="meal" data-s="in"><b>🍚</b>食事を<br>入れる' + ck(ate(today)) + '</button>'
+    + '<button type="button" data-go="body" data-s="in"><b>⚖️</b>体組成を<br>入れる' + ck(bdToday) + '</button>'
+    + '<button type="button" data-go="train" data-s="in"><b>🏃</b>運動を<br>入れる' + ck(trToday) + '</button></div>';
+  h += '<div class="card"><div class="muted">いまの体重</div>';
+  if (last) {
+    h += '<div class="big">' + r1(last.w) + '<small> kg</small></div><div class="muted">' + md(last.d) + (last.gym ? '（ジムで測定）' : '（ご自分で記録）') + '</div>';
+    h += '<div class="kpis" style="margin-top:10px">';
+    h += '<div class="kpi"><div class="v ' + (last.w - first.w < 0 ? 'down' : '') + '">' + sign(last.w - first.w) + '</div><div class="s">はじめから(kg)</div></div>';
+    h += '<div class="kpi"><div class="v">' + (D.goalWeight ? r1(Math.max(0, last.w - D.goalWeight)) : '−') + '</div><div class="s">目標' + (D.goalWeight ? D.goalWeight + 'kg' : '') + 'まで</div></div>';
+    h += '<div class="kpi"><div class="v">' + D.streak + '</div><div class="s">日つづけて記録</div></div>';
+    h += '</div>';
+  } else {
+    h += '<p>まだ記録がありません。次のトレーニングで体組成を測りましょう。</p>';
+  }
+  h += '</div>';
+  h += monthHtml(true) + prHtml(14) + progressHtml() + monthHtml(false);
+  if (latestComment) {
+    h += '<div class="card"><h3>トレーナーから' + (D.newComments ? '<span class="new">新着 ' + D.newComments + '</span>' : '') + '</h3>';
+    h += '<div class="bubble"><span class="who">' + md(latestComment.d) + 'の食事へのアドバイス</span>' + esc(latestComment.comment) + '</div>';
+    h += '<p></p><button class="btn ghost small" type="button" id="hComments">ほかのアドバイスも見る</button></div>';
+  }
+  if (D.homework) {
+    h += '<div class="card"><h3>おうちでやるトレーニング</h3><div class="hw">' + esc(D.homework) + '</div>'
+      + (D.homeworkAt ? '<p class="muted">' + md(D.homeworkAt) + ' トレーナーが更新</p>' : '') + '</div>';
+  }
+  h += '<div class="card"><p class="muted">' + (BOOT.line ? 'この画面は、お店のLINEのメニューから、いつでも開けます。' : 'このページをホーム画面に追加すると、アプリのようにすぐ開けます（Safariは共有ボタン →「ホーム画面に追加」）。') + '</p>'
+    + '<a class="btn ghost" href="' + LINE_URL + '">お店のLINEで相談する</a></div>';
+  $('v-home').innerHTML = h;
+  bindGoalPlan('c');
+  document.querySelectorAll('.go3 button').forEach(b => { b.onclick = () => { if (b.dataset.go === 'meal') pickDate = D.today; if (b.dataset.go === 'train') moveDate = D.today; go(b.dataset.go, b.dataset.s); }; });
+  if ($('instClose')) $('instClose').onclick = () => { try { localStorage.setItem(INST, '1'); } catch (e) {} renderHome(); };
+  if ($('hComments')) $('hComments').onclick = () => go('meal', 'see');
+}
+const yenText = n => Number(n || 0).toLocaleString('ja-JP') + '円';
+let B = null;
+function bookHtml() {
+  const btn = '<p></p><a class="btn" style="background:#F26D50;color:#fff" href="' + esc(bookLink('')) + '" target="_top">予約する</a>';
+  if (!B) return '<div class="card"><h3>📅 ご予約</h3><p class="muted">' + (bookNg ? 'いまは予約の情報を読み込めませんでした。' : '読み込み中…') + '</p>' + btn + '</div>';
+  let h = '';
+  if (B.notice) h += '<div class="card" style="background:#fff6f3;border:1px solid #F26D50;white-space:pre-line">📢 ' + esc(B.notice) + '</div>';
+  h += '<div class="card"><h3>📅 ご予約</h3>';
+  const tm = B.list.filter(x => x.tomorrow)[0];
+  if (tm) h += '<div class="bubble" style="margin-bottom:8px"><b>明日 ' + esc(tm.when.replace(/^.*）/, '')) + ' からトレーニングです</b><br>動きやすい服装・室内用シューズ・タオル・飲み物をお持ちください</div>';
+  if (B.list.length) {
+    h += B.list.map(x => '<div style="padding:6px 0;border-bottom:1px solid #eee"><b>' + esc(x.when) + '</b>　<span class="muted">' + esc(x.menu) + '</span></div>').join('');
+  } else {
+    h += '<p class="muted">これからの予約はまだありません。</p>';
+  }
+  if (B.quota.length) {
+    h += '<div class="kpis" style="margin-top:10px">' + B.quota.map(q => '<div class="kpi"><div class="v">' + q.left + '<small>回</small></div><div class="s">' + q.month + '月の残り（月' + q.limit + '回）</div></div>').join('') + '</div>';
+    const can = B.quota.filter(q => q.price), out = can.filter(q => q.left <= 0), one = out[0] || can[0];
+    if (one) h += '<p class="' + (out.length ? '' : 'muted') + '" style="margin:8px 0 0">🎫 ' + (out.length ? '<b>' + out.map(q => q.month + '月').join('・') + 'は使い切りました。</b>' : '使い切ったあとも、')
+      + '追加チケット（1回 ' + yenText(one.price) + '）で予約できます。お支払いは次に来た時です。</p>';
+  }
+  if (B.owe && B.owe.length) h += '<div class="askq">🎫 追加チケット ' + B.owe.map(t => t.month + '月分 ' + yenText(t.yen)).join('・') + '　お支払いは、次に来た時にお願いします</div>';
+  h += btn;
+  if (B.list.length) h += '<a class="btn ghost" href="' + esc(bookLink('manage')) + '" target="_top" style="margin-top:8px">予約の変更・キャンセル</a>'
+    + '<p class="muted" style="font-size:12px">変更・キャンセルは前日' + B.cancelHour + '時まで。それ以降はお店のLINEへ</p>';
+  return h + '</div>';
+}
+const INST = 'profitgym_installed';
+function installHtml() {
+  let standalone = false, closed = false;
+  try { standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches || window.top.navigator.standalone === true; } catch (e) {}
+  try { closed = localStorage.getItem(INST) === '1'; } catch (e) {}
+  if (standalone || closed || BOOT.line) return '';
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), line = / Line\//.test(ua);
+  let h = '<div class="card pr-card"><h3>📱 このページをアプリにしましょう</h3>';
+  if (line) h += '<p>① 右下（または右上）の「…」→「<b>ブラウザで開く</b>」<br>② 開いた画面で <b>共有ボタン（□に↑）</b> →「<b>ホーム画面に追加</b>」→「追加」<br>スマホにPROFIT GYMのアイコンができます。</p>';
+  else if (ios) h += '<p>Safariの下にある <b>共有ボタン（□に↑）</b> →「<b>ホーム画面に追加</b>」→「追加」を押すと、スマホにPROFIT GYMのアイコンができます。</p><p class="muted">SafariでなくChromeで開いている場合は、右上の共有ボタンから同じようにできます。</p>';
+  else h += '<p>Chromeの右上の <b>︙</b> →「<b>ホーム画面に追加</b>」→「追加」を押すと、スマホにPROFIT GYMのアイコンができます。</p>';
+  return h + '<p class="muted">次からはアイコンを押すだけで開けます。ログインはいりません。</p><button type="button" class="btn ghost small" id="instClose">追加した（この案内を消す）</button></div>';
+}
+const EX_NAMES = { DL: 'デッドリフト', RDL: 'ルーマニアンデッドリフト', SQ: 'スクワット', BP: 'ベンチプレス', DP: 'ダンベルプレス',
+  DF: 'ダンベルフライ', OHP: 'オーバーヘッドプレス', BSQ: 'ブルガリアンスクワット', HT: 'ヒップスラスト', LP: 'レッグプレス' };
+function exName(n) {
+  const k = String(n).replace(/[\s　]/g, '').toUpperCase();
+  let s = String(n).replace(/EX/g, 'エクステンション');
+  return EX_NAMES[k] ? s + '（' + EX_NAMES[k] + '）' : s;
+}
+function setText(sets) {
+  return sets.map(s => (s.kg != null ? s.kg + 'kg' : '') + (s.reps != null ? (s.kg != null ? '×' : '') + s.reps + '回' : '') + (s.sets ? '×' + s.sets + 'セット' : '')).join('・') || '';
+}
+function dateChips(on, has) {
+  let h = '<div class="dates">';
+  for (let i = 0; i <= D.editDays; i++) {
+    const d = new Date(D.today.replace(/-/g, '/')); d.setDate(d.getDate() - i);
+    const s = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    h += '<button type="button" class="date ' + (s === on ? 'on' : '') + '" data-d="' + s + '">' + (i === 0 ? '今日' : i === 1 ? '昨日' : md(s)) + '<br><span class="muted" style="color:inherit">' + wd(s) + '</span>' + (has(D.records.filter(r => r.d === s)[0]) ? '<div class="ck">✓記録</div>' : '') + '</button>';
+  }
+  return h + '</div>';
+}
+const ate = r => !!r && (MEALS.some(m => r.meals[m]) || !!(r.stress || r.hunger || r.note || r.question || r.weight));
+const moved = r => !!r && !!(r.steps || r.exercise);
+function blankForm(d) {
+  const meals = {};
+  MEALS.forEach(m => { meals[m] = { t: '', p: '', x: '', c: '', ph: [] }; });
+  return { d: d, meals: meals, weight: '', steps: '', exercise: '', stress: null, hunger: null, note: '', question: '' };
+}
+function formFor(d) {
+  const r = D.records.filter(x => x.d === d)[0];
+  const f = blankForm(d);
+  if (!r) return f;
+  MEALS.forEach(m => { if (r.meals[m]) f.meals[m] = Object.assign({ t: '', p: '', x: '', c: '' }, r.meals[m], { ph: (r.meals[m].ph || []).slice() }); });
+  f.weight = r.weight || ''; f.steps = r.steps || ''; f.exercise = r.exercise; f.stress = r.stress; f.hunger = r.hunger; f.note = r.note;
+  f.comment = r.comment; f.commentAt = r.commentAt;
+  f.question = r.question || ''; f.asking = r.asking;
+  return f;
+}
+let formBase = null;
+function mergeForm(base, mine, now) {
+  const s = v => String(v === null || v === undefined ? '' : v).trim();
+  const pick = (b, m, n) => s(b) === s(m) ? n : m;
+  const out = blankForm(mine.d);
+  MEALS.forEach(k => {
+    const b = base.meals[k], m = mine.meals[k], n = now.meals[k];
+    ['t', 'p', 'x', 'c'].forEach(f => { out.meals[k][f] = pick(b[f], m[f], n[f]); });
+    out.meals[k].ph = n.ph.filter(id => b.ph.indexOf(id) < 0 || m.ph.indexOf(id) >= 0)
+      .concat(m.ph.filter(id => b.ph.indexOf(id) < 0 && n.ph.indexOf(id) < 0)).slice(0, D.photoMax);
+  });
+  ['weight', 'steps', 'exercise', 'stress', 'hunger', 'note', 'question'].forEach(f => { out[f] = pick(base[f], mine[f], now[f]); });
+  return out;
+}
+let mealSaved = '';
+const mealTitle = () => !WAIT.length ? mealSaved : WAIT[0].ng ? 'まだ保存できていません' : '保存しています…';
+function renderMeal() {
+  dirty = false;
+  if (D.newComments && !PEEK) run(() => { D.newComments = 0; $('dotMeal').hidden = true; keepCopy(); }, () => {}).markSeen(KEY);
+  if (sub.meal === 'see') {
+    $('v-meal').innerHTML = backBtn() + '<h2>🍚 食事</h2>' + seg('meal')
+      + '<div class="card" id="pastList"><h3>これまでの食事とトレーナーのアドバイス</h3>' + pastHtml() + '</div>' + tipsHtml();
+    bindSeg('meal', renderMeal);
+    return;
+  }
+  if (!pickDate) pickDate = D.today;
+  form = formFor(pickDate);
+  formBase = JSON.parse(JSON.stringify(form));
+  let h = backBtn() + '<h2>🍚 食事</h2>' + seg('meal') + dateChips(pickDate, ate);
+  if (form.comment) h += '<div class="bubble"><span class="who">トレーナーから（' + esc(form.commentAt) + '）</span>' + esc(form.comment) + '</div><p></p>';
+  MEALS.forEach(m => {
+    const x = form.meals[m];
+    h += '<div class="meal"><div class="meal-h"><b>' + MEAL_NAME[m] + '</b><input type="time" data-m="' + m + '" class="mt" value="' + esc(x.t) + '"></div>';
+    h += '<div class="chips">' + PLACES.map(p => '<button type="button" class="chip mp ' + (x.p === p ? 'on' : '') + '" data-m="' + m + '" data-p="' + p + '">' + p + '</button>').join('') + '</div>';
+    h += '<textarea class="mx" data-m="' + m + '" placeholder="' + (m === '間食' ? '例）オイコス、ナッツ少し' : '例）ご飯120g、焼き鮭、味噌汁、サラダ') + '">' + esc(x.x) + '</textarea>';
+    h += '<div class="photos" id="ph-' + m + '"></div>';
+    h += '<input type="text" class="mc" data-m="' + m + '" maxlength="200" placeholder="💬 ひとこと（例：飲み会だった／時間がなくコンビニ）" value="' + esc(x.c || '') + '"></div>';
+  });
+  h += '<div class="card qbox"><h3>❓ トレーナーへの質問</h3>';
+  if (form.question && !form.asking && form.comment) h += '<p class="muted" style="margin:0 0 6px">前の質問には上の「トレーナーから」でお答えしています。</p>';
+  else if (form.question) h += '<p class="muted" style="margin:0 0 6px">トレーナーが確認中です。お答えはこのアプリに届きます。</p>';
+  h += '<textarea id="fQ" maxlength="500" placeholder="例）夜にお腹がすいたとき、何を食べたらいいですか？（なければ空のままでOK）">' + esc(form.question) + '</textarea></div>';
+  const dayFilled = form.stress || form.hunger || form.note;
+  h += '<details class="card tip"' + (dayFilled ? ' open' : '') + '><summary>＋ ストレス・空腹感・ひとこと（書きたいときだけ）</summary>';
+  h += '<label class="f">ストレス（1 少ない 〜 10 とても多い）</label><div class="scale" id="fStress">' + scale(form.stress) + '</div>';
+  h += '<label class="f">空腹感（1 空いていない 〜 10 とても空いた）</label><div class="scale" id="fHunger">' + scale(form.hunger) + '</div>';
+  h += '<label class="f">この日のひとこと（体調など）</label><textarea id="fN" placeholder="例）便通がよくなりました／よく眠れました">' + esc(form.note) + '</textarea>';
+  h += '</details>';
+  h += '<button class="btn" type="button" id="saveBtn">この日の食事を保存</button>';
+  h += '<div class="card ok-card" id="savedCard"' + (mealSaved ? '' : ' hidden') + ' style="margin-top:12px"><b id="savedTitle">' + mealTitle() + '</b><p class="muted">トレーナーが写真と内容を見て、このアプリでアドバイスをお返しします。届いたら「食事」に印が付きます。LINEで送る必要はありません。</p></div>';
+  $('v-meal').innerHTML = h;
+  bindSeg('meal', renderMeal);
+  document.querySelectorAll('#v-meal .date').forEach(b => { b.onclick = () => { pickDate = b.dataset.d; mealSaved = ''; renderMeal(); }; });
+  document.querySelectorAll('#v-meal .mt').forEach(i => { i.onchange = () => { form.meals[i.dataset.m].t = i.value; }; });
+  document.querySelectorAll('#v-meal .mx').forEach(i => { i.oninput = () => { form.meals[i.dataset.m].x = i.value; }; });
+  document.querySelectorAll('#v-meal .mc').forEach(i => { i.oninput = () => { form.meals[i.dataset.m].c = i.value; }; });
+  document.querySelectorAll('#v-meal .mp').forEach(b => { b.onclick = () => {
+    const x = form.meals[b.dataset.m]; x.p = x.p === b.dataset.p ? '' : b.dataset.p;
+    document.querySelectorAll('#v-meal .mp[data-m="' + b.dataset.m + '"]').forEach(c => c.classList.toggle('on', c.dataset.p === x.p));
+  }; });
+  bindScale('fStress', v => { form.stress = v; });
+  bindScale('fHunger', v => { form.hunger = v; });
+  MEALS.forEach(drawPhotos);
+  document.querySelectorAll('#v-meal img[data-id]').forEach(img => { loadPhoto(img, img.dataset.id); img.onclick = () => openViewer(img.src); });
+  $('saveBtn').onclick = saveForm;
+}
+function scale(v) {
+  let h = '';
+  for (let i = 1; i <= 10; i++) h += '<button type="button" data-v="' + i + '" class="' + (v === i ? 'on' : '') + '">' + i + '</button>';
+  return h;
+}
+function bindScale(id, set) {
+  $(id).querySelectorAll('button').forEach(b => { b.onclick = () => {
+    const on = !b.classList.contains('on');
+    $(id).querySelectorAll('button').forEach(c => c.classList.remove('on'));
+    if (on) b.classList.add('on');
+    set(on ? Number(b.dataset.v) : null);
+  }; });
+}
+function drawPhotos(m) {
+  const box = $('ph-' + m), x = form.meals[m];
+  box.innerHTML = '';
+  x.ph.forEach((id, i) => {
+    const w = document.createElement('div'); w.className = 'ph-wrap' + (sends[id] ? ' up' : '');
+    const img = document.createElement('img'); img.className = 'ph'; img.alt = '';
+    loadPhoto(img, id); img.onclick = () => openViewer(img.src);
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'ph-x'; del.textContent = '×';
+    del.onclick = () => { x.ph.splice(i, 1); drawPhotos(m); };
+    w.appendChild(img); w.appendChild(del); box.appendChild(w);
+  });
+  if (x.ph.length < D.photoMax) {
+    const lab = document.createElement('label'); lab.className = 'ph-add'; lab.innerHTML = '＋写真';
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      lab.textContent = '準備中…';
+      let data;
+      try { data = await shrink(f); } catch (e) { say(e.message, true); drawPhotos(m); return; }
+      sendPhoto(m, x, data);
+    };
+    lab.appendChild(inp); box.appendChild(lab);
+  }
+}
+const sends = {};
+let sendNo = 0;
+function sendPhoto(m, x, data) {
+  const tmp = 'up' + (++sendNo);
+  const end = id => {
+    delete sends[tmp];
+    const i = x.ph.indexOf(tmp);
+    if (i >= 0) { if (id) x.ph[i] = id; else x.ph.splice(i, 1); }
+    if (form && form.meals[m] === x && $('ph-' + m)) drawPhotos(m);
+  };
+  photoCache[tmp] = data; x.ph.push(tmp); dirty = true;
+  sends[tmp] = new Promise((ok, ng) => run(ok, ng).uploadPhoto(KEY, data)).then(id => { keepPhoto(id, data); end(id); }, e => {
+    end(''); say('写真を送れませんでした。もう一度選んでください。', true); throw new Error('写真を送れませんでした。もう一度選んでください。');
+  });
+  sends[tmp].catch(() => {});
+  drawPhotos(m);
+}
+function readForm() { form.note = $('fN').value; form.question = $('fQ').value.trim(); }
+function putMeal(f) {
+  const meals = {}, i = D.records.findIndex(x => x.d === f.d);
+  MEALS.forEach(m => {
+    const x = f.meals[m], o = { t: x.t, p: x.p, x: x.x, c: x.c, ph: x.ph.slice() };
+    if (!o.c) delete o.c;
+    meals[m] = o.t || o.p || o.x || o.c || o.ph.length ? o : null;
+  });
+  const r = i >= 0 ? D.records[i] : fixNulls({ d: f.d, key: KEY, name: D.name, meals: {}, weight: null, steps: null, exercise: '', stress: null, hunger: null, note: '',
+    comment: '', commentAt: '', seen: false, question: '', questionAt: '', asking: false });
+  if (f.question !== r.question) r.asking = !!f.question;
+  Object.assign(r, { meals: meals, weight: lim(f.weight, 20, 250), steps: lim(f.steps, 0, 100000), exercise: f.exercise, stress: lim(f.stress, 1, 10), hunger: lim(f.hunger, 1, 10), note: f.note, question: f.question });
+  if (i < 0) { D.records.push(r); D.records.sort((a, b) => a.d < b.d ? 1 : -1); }
+  const has = {};
+  let t = dayNum(D.today), n = 0;
+  D.records.forEach(x => { has[dayNum(x.d)] = true; });
+  if (!has[t]) t--;
+  while (has[t]) { n++; t--; }
+  D.streak = n;
+}
+function saveForm() {
+  if (document.activeElement) document.activeElement.blur();
+  readForm();
+  const f = form, base = formBase, btn = $('saveBtn'), photos = Object.keys(sends).map(k => sends[k]);
+  const back = () => { btn.disabled = false; btn.textContent = 'この日の食事を保存'; };
+  btn.disabled = true; btn.textContent = photos.length ? '写真を送っています…' : '保存しています…';
+  dirty = true;
+  Promise.all(photos).then(latest).then(() => {
+    const here = form === f && view === 'meal' && sub.meal === 'in';
+    if (here) readForm();
+    const sent = mergeForm(base, f, formFor(f.d)), r0 = D.records.filter(x => x.d === f.d)[0];
+    if (here) mealSaved = '保存しました！' + (sent.question && (!r0 || r0.question !== sent.question) ? '質問もトレーナーに届きました' : '');
+    save(btn, { send: to('', 'saveDay', sent), put: () => putMeal(sent), text: () => { tidy(); return md(f.d) + 'の食事を保存しました'; } });
+    if (!here) { redraw(); return; }
+    if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) {
+      formBase = JSON.parse(JSON.stringify(f)); dirty = true; back(); $('savedCard').hidden = false;
+      return;
+    }
+    renderMeal();
+    $('savedCard').scrollIntoView({ behavior: 'smooth' });
+  }).catch(e => { back(); say(e.message, true); });
+}
+function lineText(f) {
+  let t = '【' + md(f.d) + ' 食事報告】\n';
+  MEALS.forEach(m => {
+    const x = f.meals[m];
+    if (!x.x && !x.t && !x.ph.length) return;
+    t += '\n■ ' + MEAL_NAME[m] + (x.t ? ' ' + x.t : '') + (x.p ? ' @' + x.p : '') + '\n';
+    if (x.x) t += x.x.split('\n').filter(Boolean).map(l => /^[・\-]/.test(l) ? l : '・' + l).join('\n') + '\n';
+    if (x.ph.length) t += '（写真' + x.ph.length + '枚はマイページにあります）\n';
+  });
+  const body = [];
+  const bw = D.body.filter(b => b.d === f.d && b.w !== null).pop();
+  const w = f.weight || (bw ? bw.w : '');
+  if (w) body.push('・体重：' + w + 'kg');
+  if (f.steps) body.push('・歩数：' + Number(f.steps).toLocaleString() + '歩');
+  if (f.exercise) body.push('・運動：' + f.exercise);
+  if (f.stress) body.push('・ストレス：' + f.stress + '/10');
+  if (f.hunger) body.push('・空腹感：' + f.hunger + '/10');
+  if (body.length) t += '\n■ からだ\n' + body.join('\n') + '\n';
+  if (f.note) t += '\n' + f.note + '\n';
+  return t.trim();
+}
+function pastHtml() {
+  const list = D.records.filter(r => ate(r) || r.comment || !moved(r));
+  if (!list.length) return '<p class="muted">まだ記録がありません。</p>';
+  return list.slice(0, 30).map(r => {
+    const lines = [];
+    MEALS.forEach(m => { const x = r.meals[m]; if (x && (x.x || x.c || (x.ph && x.ph.length))) lines.push(MEAL_NAME[m] + (x.t ? '(' + x.t + ')' : '') + '：' + (x.x || '').replace(/\n/g, '、') + (x.ph && x.ph.length ? ' 📷' + x.ph.length : '') + (x.c ? '\n　💬 ' + x.c : '')); });
+    const b = [];
+    if (r.weight) b.push('体重 ' + r.weight + 'kg');
+    if (b.length) lines.push(b.join('・'));
+    return '<div class="rec"><span class="d">' + md(r.d) + '（' + wd(r.d) + '）</span>\n' + esc(lines.join('\n'))
+      + (r.question ? '<div class="askq">❓ あなたの質問：' + esc(r.question) + (r.asking ? '\n<span class="muted">（トレーナーが確認中）</span>' : '') + '</div>' : '')
+      + (r.comment ? '<div class="bubble"><span class="who">トレーナー（' + esc(r.commentAt) + '）' + (!r.seen ? '<span class="new">NEW</span>' : '') + '</span>' + esc(r.comment) + '</div>' : '')
+      + '</div>';
+  }).join('');
+}
+function tipsHtml() {
+  return '<div class="card tip"><h3>食事のコツ（トレーナーより）</h3>'
+  + '<details><summary>体重が増えた日も、あわてなくて大丈夫</summary><p>食べたあとや塩分の多い日は、水分で一時的に1〜2kg増えます。脂肪が増えたわけではありません。</p><p>がんばった分が体重に出るのは2週間ほどあと。「体組成」の「これまでの記録」にある線（7日の平均）で見ましょう。</p></details>'
+  + '<details><summary>置き換えるならこれ（甘いもの・朝食）</summary><ul><li>ベーコン → ハム・生ハム</li><li>菓子パン → オイコス・パルテノなどの無脂肪ヨーグルト（約90〜120kcal）</li><li>バナナ1本（約80〜90kcal）</li><li>0kcal〜低カロリーのゼリー（こんにゃくゼリーなど）</li><li>小さめの和菓子（ミニ大福・お団子・水ようかん）</li><li>さつまいも（食物繊維でお腹にたまる）</li></ul><p>朝にたんぱく質がつらければ無理しなくてOK。昼と夜でお肉・魚・卵・大豆が摂れていれば十分です。</p></details>'
+  + '<details><summary>外食・お寿司で選ぶなら</summary><ul><li>お寿司は白身（鯛・ヒラメ）・赤身・イカ・タコ・エビ・貝がおすすめ</li><li>トロ・サーモン・ブリ・マヨ系・揚げ物は控えめに</li><li>刺身を中心に、お寿司は数貫。貝の味噌汁や茶碗蒸しを足す</li><li>サイゼリヤならチキン系・ミートソースパスタ</li><li>飲みに行く日は、ほかの食事を野菜中心にして調整</li></ul></details>'
+  + '<details><summary>気をつけたい組み合わせ</summary><ul><li>じゃがいも＋ご飯は「ダブル糖質」。どちらか、または半分ずつに</li><li>ナッツは脂質が多いので少しだけ。ラーメンや中華の日は食べない</li><li>冷凍食品（シュウマイなど）は脂質が高め。量と回数に注意</li><li>わかめ・もずく・オクラなど水に溶ける食物繊維は、便通と体脂肪に◎</li></ul></details>'
+  + '<details><summary>記録のしかた</summary><p>ご飯は「120g」のように量があるとアドバイスが正確になります。食べた時間も入れてください。写真だけでも大丈夫です。</p></details>'
+  + '</div>';
+}
+function renderBody() {
+  dirty = false;
+  let h = backBtn() + '<h2>⚖️ 体組成</h2>' + seg('body');
+  if (sub.body === 'in') {
+    h += bodyForm('c');
+    $('v-body').innerHTML = h;
+    bindSeg('body', renderBody);
+    bindBodyForm('c', () => { sub.body = 'see'; renderBody(); window.scrollTo(0, 0); });
+    return;
+  }
+  h += bodySummaryHtml() + '<div class="card"><h3>体重のうつり変わり</h3>' + chartHtml() + '</div>' + bodyTableHtml();
+  $('v-body').innerHTML = h;
+  bindSeg('body', renderBody);
+  bindBodyTable(renderBody);
+}
+const STAFF = KEY === 'staff';
+let SK = '';
+const MINE = STAFF ? 'トレーナー' : 'お客様';
+function trainLoad(d, ok) {
+  const load = f => STAFF ? run(f).staffTrainLoad(code, SK, d) : run(f).myTrainLoad(KEY, d);
+  const mine = () => D.rows.filter(r => r.d === d && r.by === MINE).map(r => Object.assign({}, r));
+  if (D.rows && WAIT.some(o => o.k === SK && o.day === d)) { ok(mine()); return; }
+  if (!D.rows || dayNum(D.today) - dayNum(d) > D.editDays) { load(ok); return; }
+  if (Date.now() - gotAt < 2 * 60000) { ok(mine()); return; }
+  if (!fresh) { latest().then(() => ok(mine()), () => load(ok)); return; }
+  const first = mine().map(rowKey);
+  ok(mine());
+  load(rows => ok(rows, first));
+}
+const lim = (v, lo, hi) => { const n = v === '' || v === null || v === undefined ? NaN : Number(v); return n >= lo && n <= hi ? n : null; };
+const dayNg = d => !/^\d{4}-\d{2}-\d{2}$/.test(d) ? '日付が正しくありません。' : d > jst(Date.now()) ? '先の日付は入れられません。'
+  : !STAFF && dayNum(D.today) - dayNum(d) > D.editDays ? D.editDays + '日前より前の日は入れられません。' : '';
+function swapIn(list, x, d, up) {
+  const i = list.findIndex(v => v.d === d && v.by === MINE);
+  if (i >= 0) list.splice(i, 1);
+  if (!x) return;
+  const j = i >= 0 ? i : list.findIndex(v => up ? v.d > d : v.d < d);
+  list.splice(j < 0 ? list.length : j, 0, x);
+}
+const byLabel = by => by === 'お客様' ? 'おうち' : 'ジム';
+const val = v => v === null || v === undefined ? '' : v;
+function gymBody() { const g = D.body.filter(b => b.by !== 'お客様'); return g.length ? g : D.body; }
+function bodySummaryHtml() {
+  const gym = gymBody().filter(b => b.w !== null);
+  if (!gym.length) return '';
+  const a = gym[0], z = gym[gym.length - 1];
+  const fats = gym.filter(b => b.fat !== null), mus = gym.filter(b => b.muscle !== null);
+  let h = '<div class="kpis">';
+  h += kpi('体重', z.w, z.w - a.w, 'kg', true);
+  h += fats.length ? kpi('体脂肪率', fats[fats.length - 1].fat, fats.length > 1 ? fats[fats.length - 1].fat - fats[0].fat : null, '%', true) : kpi('体脂肪率', null, null, '%', true);
+  h += mus.length ? kpi('筋肉量', mus[mus.length - 1].muscle, mus.length > 1 ? mus[mus.length - 1].muscle - mus[0].muscle : null, 'kg', false) : kpi('筋肉量', null, null, 'kg', false);
+  return h + '</div><p class="muted">はじめて測った ' + md(a.d) + ' から、最新 ' + md(z.d) + ' までの変化</p>';
+}
+function chartHtml() {
+  const ws = weights();
+  return (ws.length >= 2 ? chart(ws) : '<p class="muted">記録が2回以上になるとグラフが出ます。毎朝の体重を入れてみましょう。</p>')
+    + '<p class="muted">●ジムで測定　・ご自分で記録　━ 7日の平均' + (D.goalWeight ? '　┅ 目標 ' + D.goalWeight + 'kg' : '') + '<br>体重は毎日1〜2kg上下します。線（平均）が下がっていれば順調です。</p>';
+}
+function bodyForm(p) {
+  return '<div class="card"><h3>' + (STAFF ? '体組成を記録（ジムの体組成計）' : '体組成を記録（おうちの体重計・体組成計）') + '</h3>'
+    + '<label class="f">日付</label><input type="date" id="' + p + 'D" value="' + D.today + '" max="' + D.today + '">'
+    + '<div class="row"><div><label class="f">体重 kg</label><input id="' + p + 'W" type="number" inputmode="decimal" step="0.1"></div>'
+    + '<div><label class="f">体脂肪率 %</label><input id="' + p + 'F" type="number" inputmode="decimal" step="0.1"></div></div>'
+    + '<div class="row"><div><label class="f">筋肉量 kg</label><input id="' + p + 'M" type="number" inputmode="decimal" step="0.1"></div>'
+    + '<div><label class="f">内臓脂肪</label><input id="' + p + 'V" type="number" inputmode="decimal" step="0.5"></div></div>'
+    + '<p class="muted">分かるものだけで大丈夫です。同じ日にもう一度保存すると上書きされます。</p>'
+    + '<button class="btn navy" type="button" id="' + p + 'Save">体組成を保存</button></div>';
+}
+function bindBodyForm(p, after) {
+  $(p + 'Save').onclick = () => {
+    const rec = { d: $(p + 'D').value, w: $(p + 'W').value, fat: $(p + 'F').value, muscle: $(p + 'M').value, visceral: $(p + 'V').value };
+    const b = { id: '', d: rec.d, w: lim(rec.w, 20, 250), fat: lim(rec.fat, 1, 70), muscle: lim(rec.muscle, 5, 120), visceral: lim(rec.visceral, 0, 40), by: MINE };
+    const seen = b.w !== null || b.fat !== null || b.muscle !== null;
+    const ng = dayNg(rec.d) || (seen || b.visceral !== null ? '' : '数字を1つ以上入れてください。');
+    if (ng) { say(ng, true); return; }
+    save($(p + 'Save'), { send: to('staffBodySave', 'myBodySave', rec), put: () => swapIn(D.body, seen && Object.assign({}, b), rec.d, true), text: () => '体組成を保存しました' });
+    if (!dirty) after();
+  };
+}
+function bodyTableHtml() {
+  if (!D.body.length) return '<div class="card"><p>まだ体組成の記録がありません。</p></div>';
+  let h = '<div class="card"><h3>体組成の記録</h3><table><tr><th>日付</th><th>体重</th><th>体脂肪率</th><th>筋肉量</th><th></th></tr>';
+  D.body.slice().reverse().forEach((b, i, arr) => {
+    const p = arr.slice(i + 1).filter(x => (x.by === 'お客様') === (b.by === 'お客様'))[0];
+    const del = b.id && b.by === MINE ? '<button type="button" class="chip bdel" data-id="' + esc(b.id) + '">消す</button>' : '';
+    h += '<tr><td>' + md(b.d) + '<br><span class="muted">' + byLabel(b.by) + '</span></td><td>' + cellv(b.w, p && p.w, true) + '</td><td>' + cellv(b.fat, p && p.fat, true)
+      + '</td><td>' + cellv(b.muscle, p && p.muscle, false) + '</td><td>' + del + '</td></tr>';
+  });
+  return h + '</table></div>';
+}
+function bindBodyTable(after) {
+  document.querySelectorAll('.bdel').forEach(b => { b.onclick = () => {
+    if (!b.classList.contains('on')) { b.classList.add('on'); b.textContent = 'もう一度押すと消えます'; return; }
+    const id = b.dataset.id;
+    save(b, { send: to('staffBodyDelete', 'myBodyDelete', id), put: () => { D.body = D.body.filter(x => x.id !== id); }, text: () => '消しました' });
+    if (!dirty) after(); else b.closest('tr').remove();
+  }; });
+}
+let TR = [];
+const rowKey = r => JSON.stringify(['name', 'kg', 'reps', 'sets', 'memo'].map(k => r[k] === undefined || r[k] === null ? '' : r[k]));
+const rowsText = () => TR.map(rowKey).join();
+let trBase = '';
+function trainForm(p) {
+  return '<div class="card"><h3>' + (STAFF ? 'トレーニングを記録' : 'トレーニングを記録（ご自分で）') + '</h3>'
+    + '<label class="f">日付</label><input type="date" id="' + p + 'TD" value="' + D.today + '" max="' + D.today + '">'
+    + '<datalist id="exList">' + (D.exNames || []).map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>'
+    + '<div id="' + p + 'Rows"></div>'
+    + '<div class="row" style="margin:8px 0"><button class="btn ghost small" type="button" id="' + p + 'Add">＋種目を追加</button>'
+    + '<button class="btn ghost small" type="button" id="' + p + 'Prev">前回のメニューを入れる</button></div>'
+    + '<button class="btn navy" type="button" id="' + p + 'TSave">この日のトレーニングを保存</button>'
+    + '<p class="muted">セットごとに重さが違うときは、同じ種目名で行を足してください。全部の行を消して保存すると、その日の記録が消えます。</p></div>';
+}
+let rowsReq = 0;
+function bindTrainForm(p, after) {
+  const load = () => {
+    const n = ++rowsReq;
+    $(p + 'Rows').innerHTML = '<p class="muted">読み込んでいます…</p>';
+    const day = $(p + 'TD').value;
+    trainLoad(day, (rows, first) => {
+      if (n !== rowsReq || !$(p + 'Rows')) return;
+      if (first) {
+        const add = rows.filter(r => first.indexOf(rowKey(r)) < 0);
+        if (!add.length) return;
+        const left = rowsText() !== trBase;
+        TR = add.concat(TR.filter(t => String(t.name || '').trim()));
+        if (!left) trBase = rowsText();
+      } else { TR = rows.length ? rows : [blankRow()]; trBase = rowsText(); }
+      drawRows(p);
+    });
+  };
+  $(p + 'TD').onchange = load;
+  $(p + 'Add').onclick = () => { const last = TR[TR.length - 1]; TR.push(last ? Object.assign({}, last, { memo: '' }) : blankRow()); drawRows(p); };
+  $(p + 'Prev').onclick = () => {
+    const d = $(p + 'TD').value;
+    const prev = D.sessions.filter(s => s.d < d && (STAFF ? s.by !== 'お客様' : s.by === 'お客様'))[0] || D.sessions.filter(s => s.d < d)[0];
+    if (!prev) { say('前回の記録がありません'); return; }
+    TR = [];
+    prev.items.forEach(it => { (it.sets.length ? it.sets : [{ kg: null, reps: null, sets: null }]).forEach(s => TR.push({ name: it.name, kg: s.kg, reps: s.reps, sets: s.sets, memo: '' })); });
+    drawRows(p); say(md(prev.d) + 'のメニューを入れました。重さと回数を直して保存してください');
+  };
+  $(p + 'TSave').onclick = () => {
+    const day = $(p + 'TD').value, ng = dayNg(day);
+    if (ng) { say(ng, true); return; }
+    const rows = TR.filter(t => String(t.name || '').trim()).map(t => ({ d: day, by: MINE, name: String(t.name).trim().slice(0, 40),
+      kg: lim(t.kg, 0, 500), reps: lim(t.reps, 0, 1000), sets: lim(t.sets, 0, 50), memo: String(t.memo || '').slice(0, 200) }));
+    trBase = rowsText();
+    save($(p + 'TSave'), { day: day, send: to('staffTrainSave', 'myTrainSave', day, rows), put: () => {
+      if (D.rows) D.rows = D.rows.filter(r => r.d !== day || r.by !== MINE).concat(rows);
+      swapIn(D.sessions, rows.length && sessionOf(day, rows), day, false);
+    }, text: d => prMessage(day, d.prs) || 'トレーニングを保存しました' });
+    if (!dirty) after();
+  };
+  load();
+}
+function blankRow() { return { name: '', kg: null, reps: null, sets: null, memo: '' }; }
+function sessionOf(day, rows) {
+  const s = { d: day, by: MINE, title: STAFF ? '' : 'ご自分で記録', items: [] };
+  rows.forEach(t => {
+    const last = s.items[s.items.length - 1], set = t.kg !== null || t.reps !== null ? { kg: t.kg, reps: t.reps, sets: t.sets } : null;
+    if (last && last.name === t.name) {
+      if (set) last.sets.push(set);
+      if (t.memo) last.memo = last.memo ? last.memo + '／' + t.memo : t.memo;
+    } else s.items.push({ name: t.name, sets: set ? [set] : [], memo: t.memo });
+  });
+  return s;
+}
+function drawRows(p) {
+  const box = $(p + 'Rows'); box.innerHTML = '';
+  TR.forEach((t, i) => {
+    const d = document.createElement('div'); d.className = 'trow';
+    d.innerHTML = '<div class="row"><input list="exList" class="tn" placeholder="種目（例：SQ）" value="' + esc(t.name) + '"><button type="button" class="tx" aria-label="この行を消す">×</button></div>'
+      + '<div class="tnum"><label>重さ kg<input type="number" inputmode="decimal" step="0.5" class="tk" value="' + val(t.kg) + '"></label>'
+      + '<label>回数<input type="number" inputmode="numeric" class="tr" value="' + val(t.reps) + '"></label>'
+      + '<label>セット<input type="number" inputmode="numeric" class="ts" value="' + val(t.sets) + '"></label></div>'
+      + '<input class="tm" placeholder="' + (STAFF ? 'メモ（お客様にも見えます）' : 'メモ（トレーナーにも見えます）') + '" value="' + esc(t.memo) + '">';
+    d.querySelector('.tn').oninput = e => { t.name = e.target.value; };
+    d.querySelector('.tk').oninput = e => { t.kg = e.target.value; };
+    d.querySelector('.tr').oninput = e => { t.reps = e.target.value; };
+    d.querySelector('.ts').oninput = e => { t.sets = e.target.value; };
+    d.querySelector('.tm').oninput = e => { t.memo = e.target.value; };
+    d.querySelector('.tx').onclick = () => { TR.splice(i, 1); drawRows(p); };
+    box.appendChild(d);
+  });
+}
+const ymAdd = (ym, n) => { const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); };
+const ymLabel = ym => (ym.slice(0, 4) !== D.today.slice(0, 4) ? ym.slice(0, 4) + '年' : '') + Number(ym.slice(5, 7)) + '月';
+const planInput = (ym, text) => '<label class="f">' + ymLabel(ym) + 'の目標</label><input class="gpM" data-ym="' + ym + '" maxlength="200" placeholder="例）週2回通う／体重を1kg落とす" value="' + esc(text || '') + '">';
+function goalPlanHtml(p) {
+  const g = D.goalPlan || { f: '', m: {} }, now = D.today.slice(0, 7);
+  const keys = Object.keys(g.m).sort(), past = keys.filter(k => k < now).reverse(), next = keys.filter(k => k > now);
+  const line = k => '<div class="mrow"><b>' + ymLabel(k) + '</b>　' + esc(g.m[k]) + '</div>';
+  let h = '<div class="card gp"><h3>🎯 目標</h3>'
+    + '<div class="muted">最終目標</div><div class="gp-f">' + (g.f ? esc(g.f) : '<span class="muted">まだ決まっていません</span>') + '</div>'
+    + '<div class="muted">' + ymLabel(now) + 'の目標</div><div class="gp-m">' + (g.m[now] ? esc(g.m[now]) : '<span class="muted">まだ決まっていません</span>') + '</div>';
+  if (next.length) h += next.map(line).join('');
+  if (past.length) h += '<details><summary class="lg-add">これまでの月の目標</summary>' + past.map(line).join('') + '</details>';
+  let last = ymAdd(now, 2);
+  if (next.length && next[next.length - 1] > last) last = next[next.length - 1];
+  let rows = '';
+  for (let k = now; k <= last; k = ymAdd(k, 1)) rows += planInput(k, g.m[k]);
+  h += '<details id="' + p + 'GpBox"><summary class="lg-add">＋ 目標を入れる・変える</summary>'
+    + '<label class="f">最終目標</label><input id="' + p + 'GpF" maxlength="200" placeholder="例）6月の結婚式までに5kg落とす" value="' + esc(g.f) + '">'
+    + '<div id="' + p + 'GpRows">' + rows + '</div>'
+    + '<button type="button" class="btn ghost small" id="' + p + 'GpMore" style="margin:10px 0">＋ 次の月も入れる</button>'
+    + '<button type="button" class="btn navy" id="' + p + 'GpSave">目標を保存</button></details></div>';
+  return h;
+}
+function bindGoalPlan(p) {
+  const rows = $(p + 'GpRows'), btn = $(p + 'GpSave');
+  if (!btn) return;
+  $(p + 'GpMore').onclick = () => {
+    const all = rows.querySelectorAll('.gpM');
+    rows.insertAdjacentHTML('beforeend', planInput(ymAdd(all[all.length - 1].dataset.ym, 1), ''));
+  };
+  btn.onclick = () => {
+    const plan = { m: {} }, f = $(p + 'GpF');
+    if (f.value !== f.defaultValue) plan.f = f.value;
+    rows.querySelectorAll('.gpM').forEach(x => { if (x.value !== x.defaultValue) plan.m[x.dataset.ym] = x.value; });
+    const card = btn.closest('.card'), cut = s => s.trim().slice(0, 200);
+    save(btn, { send: to('staffGoalPlan', 'myGoalPlan', plan), put: () => {
+      const g = D.goalPlan = D.goalPlan || { f: '', m: {} };
+      if (plan.f !== undefined) g.f = cut(plan.f);
+      Object.keys(plan.m).forEach(k => { const t = cut(plan.m[k]); if (t) g.m[k] = t; else delete g.m[k]; });
+    }, text: () => '目標を保存しました' });
+    card.outerHTML = goalPlanHtml(p); bindGoalPlan(p);
+  };
+}
+const normEx = n => String(n).replace(/[\s　]/g, '').toUpperCase();
+function liftGoalHtml(p) {
+  const g = D.liftGoals || {}, names = Object.keys(g);
+  let h = '<div class="card"><h3>🎯 重量の目標</h3>';
+  if (!names.length) h += '<p class="muted">まだ目標がありません。種目ごとに「いつか上げたい重さ」を決めると、あとどれくらいかが分かります。</p>';
+  names.forEach(n => {
+    const b = (D.bests || []).filter(x => normEx(x.name) === normEx(n))[0];
+    const now = b ? b.best : 0, goal = g[n], done = now >= goal;
+    const pct = Math.max(4, Math.min(100, Math.round(now / goal * 100)));
+    h += '<div class="lg"><div class="lg-h"><b>' + esc(exName(n)) + '</b><span>' + (done ? '<span class="lg-ok">🎉 目標達成</span>' : 'あと <b>' + r1(goal - now) + 'kg</b>') + '</span></div>'
+      + '<div class="lg-bar"><i style="width:' + pct + '%' + (done ? ';background:var(--ok)' : '') + '"></i></div>'
+      + '<div class="muted" style="display:flex;justify-content:space-between"><span>いまの最高 ' + (now ? now + 'kg' : 'まだ記録なし') + '</span><span>目標 ' + goal + 'kg'
+      + ' <button type="button" class="chip lgdel" data-n="' + esc(n) + '">消す</button></span></div></div>';
+  });
+  h += '<details' + (names.length ? '' : ' open') + '><summary class="lg-add">＋ 目標を決める・変える</summary>'
+    + '<div class="row" style="margin-top:8px"><input list="exList2" id="' + p + 'LgN" placeholder="種目（例：SQ）"><input id="' + p + 'LgK" type="number" inputmode="decimal" step="0.5" placeholder="目標 kg" style="flex:0 0 96px"></div>'
+    + '<datalist id="exList2">' + (D.exNames || []).map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>'
+    + '<p></p><button type="button" class="btn navy" id="' + p + 'LgSave">目標を保存</button></details></div>';
+  return h;
+}
+function bindLiftGoal(p) {
+  const put = (name, kg, btn) => {
+    const card = btn.closest('.card');
+    save(btn, { send: to('staffLiftGoal', 'myLiftGoal', name, kg), put: () => {
+      const g = D.liftGoals = D.liftGoals || {};
+      Object.keys(g).forEach(k => { if (normEx(k) === normEx(name)) delete g[k]; });
+      if (kg) g[name] = Math.round(kg * 2) / 2;
+    }, text: () => kg ? '重量の目標を保存しました' : '目標を消しました' });
+    card.outerHTML = liftGoalHtml(p); bindLiftGoal(p);
+  };
+  if ($(p + 'LgSave')) $(p + 'LgSave').onclick = () => {
+    const n = $(p + 'LgN').value.replace(/[\s　]+/g, ' ').trim().slice(0, 30), k = $(p + 'LgK').value;
+    if (!n || !k) { say('種目と目標の重さを入れてください', true); return; }
+    if (!(k > 0 && k <= 500)) { say('目標の重さは 1〜500kg で入れてください。', true); return; }
+    put(n, k, $(p + 'LgSave'));
+  };
+  document.querySelectorAll('.lgdel').forEach(b => { b.onclick = () => {
+    if (!b.classList.contains('on')) { b.classList.add('on'); b.textContent = 'もう一度押すと消えます'; return; }
+    put(b.dataset.n, '', b);
+  }; });
+}
+const est1rm = (kg, reps) => reps && reps >= 2 && reps <= 12 ? Math.round(kg * (1 + reps / 30) * 2) / 2 : null;
+function bestsHtml() {
+  if (!D.bests.length) return '';
+  let h = '<div class="card"><h3>種目ごとの最高重量</h3><p class="muted">はじめの重さ → いちばん重い重さ。推定MAXは「1回だけ上げられる重さ」の目安です。</p>';
+  D.bests.forEach(b => {
+    const up = b.best - b.first, e = est1rm(b.best, b.reps);
+    h += '<div class="best"><div><div class="n">' + esc(exName(b.name)) + '</div><div class="muted">' + md(b.bestD) + 'に記録'
+      + (b.reps ? '（' + b.reps + '回）' : '') + (e ? '・推定MAX ' + e + 'kg' : '') + '</div></div>'
+      + '<div class="k">' + (up > 0 ? '<span class="muted">' + b.first + '→</span>' : '') + b.best + 'kg' + (up > 0 ? '<span class="g">+' + r1(up) + '</span>' : '') + '</div></div>';
+  });
+  return h + '</div>';
+}
+function prHtml(days) {
+  const from = new Date(D.today.replace(/-/g, '/')); from.setDate(from.getDate() - days);
+  const list = (D.prs || []).filter(p => new Date(p.d.replace(/-/g, '/')) >= from).slice(0, 5);
+  if (!list.length) return '';
+  return '<div class="card pr-card"><h3>🏆 自己ベスト更新！</h3>' + list.map(p =>
+    '<div class="best"><div><div class="n">' + esc(exName(p.name)) + '</div><div class="muted">' + md(p.d) + (p.by === 'お客様' ? '（ご自分で記録）' : '') + '・前の最高 ' + p.prev + 'kg</div></div>'
+    + '<div class="k">' + p.kg + 'kg<span class="g">+' + r1(p.kg - p.prev) + '</span></div></div>').join('') + '</div>';
+}
+function prMessage(d, prs) {
+  const list = (prs || []).filter(p => p.d === d);
+  return list.length ? '🏆 自己ベスト更新！ ' + list.map(p => exName(p.name) + ' ' + p.kg + 'kg（+' + r1(p.kg - p.prev) + '）').join('、') : '';
+}
+const BODY_EVERY = 28;
+const dayNum = s => Math.round(new Date(s.replace(/-/g, '/')).getTime() / 86400000);
+function challenges() {
+  let ss = D.sessions.filter(s => s.by !== 'お客様' && s.d < D.today);
+  if (!ss.length) ss = D.sessions.filter(s => s.d < D.today);
+  ss = ss.slice(0, 5);
+  if (!ss.length) return null;
+  const goals = D.liftGoals || {}, seen = {};
+  const list = [];
+  let d = '';
+  ss.forEach(s => s.items.forEach(it => {
+    const k = normEx(it.name);
+    if (seen[k] || list.length >= 6) return;
+    let top = null;
+    it.sets.forEach(st => { if (st.kg !== null && st.kg > 0 && (!top || st.kg > top.kg || (st.kg === top.kg && (st.reps || 0) > (top.reps || 0)))) top = st; });
+    if (!top) return;
+    seen[k] = true;
+    if (!d) d = s.d;
+    const step = top.kg >= 20 ? 2.5 : 1;
+    const next = top.reps && top.reps < 12 ? { kg: top.kg, reps: top.reps + 1 } : { kg: r1(top.kg + step), reps: top.reps ? top.reps - 2 : null };
+    const gk = Object.keys(goals).filter(n => normEx(n) === normEx(it.name))[0];
+    list.push({ name: it.name, d: s.d, prev: top, next: next, sets: top.sets || it.sets.length || null, goal: gk ? goals[gk] : null });
+  }));
+  return { d: d || ss[0].d, list: list };
+}
+const kgRep = x => x.kg + 'kg' + (x.reps ? '×' + x.reps + '回' : '');
+function bodyDue() {
+  const g = D.body.filter(b => b.by !== 'お客様');
+  const last = g.length ? g[g.length - 1].d : '';
+  const ago = last ? dayNum(D.today) - dayNum(last) : null;
+  const nx = last ? new Date(last.replace(/-/g, '/')) : null;
+  if (nx) nx.setDate(nx.getDate() + BODY_EVERY);
+  return { last: last, ago: ago, due: ago === null || ago >= BODY_EVERY - 3, next: nx ? (nx.getMonth() + 1) + '/' + nx.getDate() : '' };
+}
+function gymWeeks() {
+  const mon = d => { const x = new Date(d.getTime()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toDateString(); };
+  const set = {};
+  D.sessions.filter(s => s.by !== 'お客様').forEach(s => { set[mon(new Date(s.d.replace(/-/g, '/')))] = true; });
+  const d = new Date(D.today.replace(/-/g, '/'));
+  if (!set[mon(d)]) d.setDate(d.getDate() - 7);
+  let n = 0;
+  while (set[mon(d)]) { n++; d.setDate(d.getDate() - 7); }
+  return n;
+}
+const gains = n => (D.bests || []).filter(b => b.best > b.first).slice(0, n);
+function progressHtml() {
+  const wk = gymWeeks(), gs = gains(3), gb = gymBody();
+  if (!D.gymCount && !gs.length && gb.length < 2) return '';
+  let h = '<div class="card pr-card"><h3>📈 はじめてからの成果</h3><div class="kpis">'
+    + '<div class="kpi"><div class="v">' + (D.gymCount || 0) + '<small>回</small></div><div class="s">トレーニング</div></div>'
+    + '<div class="kpi"><div class="v">' + wk + '<small>週</small></div><div class="s">つづけて来店</div></div>'
+    + '<div class="kpi"><div class="v" style="font-size:16px">' + (D.since ? md(D.since) : '−') + '</div><div class="s">はじめた日</div></div></div>';
+  if (gs.length) h += gs.map(b => '<div class="best"><div class="n">' + esc(exName(b.name)) + '</div><div class="k"><span class="muted">' + b.first + '→</span>' + b.best + 'kg<span class="g">+' + r1(b.best - b.first) + '</span></div></div>').join('');
+  const fats = gb.filter(b => b.fat !== null), mus = gb.filter(b => b.muscle !== null), line = [];
+  if (fats.length >= 2) line.push('体脂肪率 ' + sign(fats[fats.length - 1].fat - fats[0].fat) + '%');
+  if (mus.length >= 2) line.push('筋肉量 ' + sign(mus[mus.length - 1].muscle - mus[0].muscle) + 'kg');
+  if (line.length) h += '<p style="margin:8px 0 0;font-weight:700">' + line.join('　') + '<span class="muted" style="font-weight:400">（ジムの体組成計）</span></p>';
+  return h + '</div>';
+}
+function nextHtml() {
+  const c = challenges(), bd = bodyDue();
+  let h = '<div class="card"><h3>🎯 次回の挑戦</h3>';
+  if (c && c.list.length) {
+    h += '<p class="muted" style="margin:0 0 4px">前回の記録を超えましょう！</p>'
+      + c.list.slice(0, 3).map(x => '<div class="ch"><b>' + esc(exName(x.name)) + ' <small class="muted">' + md(x.d) + '</small></b><span>' + kgRep(x.prev) + ' → <b class="cg">' + kgRep(x.next) + '</b></span></div>').join('');
+  } else {
+    h += '<p class="muted" style="margin:0">次のトレーニングの記録から、ここに「超える数字」が出ます。</p>';
+  }
+  h += '<p style="margin:8px 0 0">' + (bd.due ? '⚖️ 次回は<b>体組成を測る日</b>です' : '⚖️ 次の体組成チェックは <b>' + bd.next + '</b> ごろ') + '</p>';
+  return h + '</div>';
+}
+const REPORT_DAYS = 10;
+function ymOf(s) { return s.slice(0, 7); }
+function monthStats(ym) {
+  const inM = x => ymOf(x.d) === ym;
+  const gymS = D.sessions.filter(s => s.by !== 'お客様' && inM(s));
+  const selfS = D.sessions.filter(s => s.by === 'お客様' && inM(s));
+  const prs = (D.prs || []).filter(inM);
+  const meals = D.records.filter(r => inM(r) && MEALS.some(m => r.meals[m] && (r.meals[m].x || (r.meals[m].ph && r.meals[m].ph.length)))).length;
+  const gb = D.body.filter(b => b.by !== 'お客様');
+  const lastIn = gb.filter(inM).pop();
+  const before = gb.filter(b => ymOf(b.d) < ym).pop() || gb.filter(inM)[0];
+  const diff = k => lastIn && before && before !== lastIn && lastIn[k] !== null && before[k] !== null ? lastIn[k] - before[k] : null;
+  return { gym: gymS.length, self: selfS.length, prs: prs, meals: meals,
+    body: lastIn ? { w: diff('w'), fat: diff('fat'), muscle: diff('muscle') } : null };
+}
+function monthHtml(big) {
+  const t = new Date(D.today.replace(/-/g, '/'));
+  const last = t.getDate() <= REPORT_DAYS;
+  if (last !== !!big) return '';
+  const m = new Date(t.getFullYear(), t.getMonth() - (last ? 1 : 0), 1);
+  const ym = m.getFullYear() + '-' + ('0' + (m.getMonth() + 1)).slice(-2), mn = m.getMonth() + 1;
+  const st = monthStats(ym);
+  if (!st.gym && !st.self && !st.prs.length && !st.meals && !st.body) return '';
+  const cheer = st.prs.length ? '自己ベスト' + st.prs.length + '回！しっかり強くなっています'
+    : st.gym >= 4 ? '毎週しっかり通えました！この調子です' : st.gym ? '来月も一緒にがんばりましょう！' : '';
+  let h = '<div class="card ' + (last ? 'pr-card' : '') + '"><h3>' + (last ? '🎉 ' + mn + '月の成果' : '📅 ' + mn + '月（ここまで）') + '</h3><div class="kpis">'
+    + '<div class="kpi"><div class="v">' + st.gym + '<small>回</small></div><div class="s">ジムでトレーニング</div></div>'
+    + '<div class="kpi"><div class="v">' + st.prs.length + '<small>回</small></div><div class="s">自己ベスト</div></div>'
+    + '<div class="kpi"><div class="v">' + st.meals + '<small>日</small></div><div class="s">食事を記録</div></div></div>';
+  if (st.prs.length) h += st.prs.slice(0, 3).map(p => '<div class="best"><div class="n">' + esc(exName(p.name)) + '</div><div class="k">' + p.kg + 'kg<span class="g">+' + r1(p.kg - p.prev) + '</span></div></div>').join('');
+  if (st.body) {
+    const b = [];
+    if (st.body.w !== null) b.push('体重 ' + sign(st.body.w) + 'kg');
+    if (st.body.fat !== null) b.push('体脂肪率 ' + sign(st.body.fat) + '%');
+    if (st.body.muscle !== null) b.push('筋肉量 ' + sign(st.body.muscle) + 'kg');
+    if (b.length) h += '<p style="margin:8px 0 0;font-weight:700">' + b.join('　') + '</p>';
+  }
+  if (st.self) h += '<p class="muted" style="margin:6px 0 0">ご自分でのトレーニングも ' + st.self + '回</p>';
+  if (cheer && last) h += '<div class="bubble"><span class="who">PROFIT GYMより</span>' + cheer + '</div>';
+  return h + '</div>';
+}
+function sessionsHtml() {
+  let h = '<div class="card"><h3>毎回のメニュー</h3>';
+  if (!D.sessions.length) h += '<p class="muted">まだ記録がありません。</p>';
+  D.sessions.forEach((s, i) => {
+    h += '<details class="sess" ' + (i === 0 ? 'open' : '') + '><summary>' + md(s.d) + '（' + wd(s.d) + '）' + (s.title ? '　' + esc(s.title) : '') + '　' + s.items.length + '種目</summary>';
+    s.items.forEach(it => { h += '<div class="it"><span>' + esc(exName(it.name)) + (it.pr ? '<span class="new">自己ベスト</span>' : '') + (it.memo ? '<br><span class="muted">' + esc(it.memo) + '</span>' : '') + '</span><span>' + setText(it.sets) + '</span></div>'; });
+    h += '</details>';
+  });
+  return h + '</div>';
+}
+function kpi(label, v, diff, unit, lowerIsGood) {
+  if (v === undefined || (typeof v === 'number' && isNaN(v))) v = null;
+  if (diff === undefined || diff === null || isNaN(diff) || Math.abs(diff) < 0.05) diff = null;
+  const good = diff !== null && (lowerIsGood ? diff < 0 : diff > 0);
+  return '<div class="kpi"><div class="s">' + label + '</div><div class="v">' + (v === null ? '−' : r1(v)) + '<small style="font-size:11px">' + unit + '</small></div>'
+    + '<div class="s" style="color:' + (diff === null ? 'inherit' : good ? 'var(--ok)' : '#b3261e') + ';font-weight:700">' + (diff === null ? '' : sign(diff) + unit) + '</div></div>';
+}
+function cellv(v, prev, lowerIsGood) {
+  if (v === null || v === undefined || v === '' || isNaN(v)) return '−';
+  if (prev === '' || (typeof prev === 'number' && isNaN(prev))) prev = null;
+  let s = String(r1(v));
+  if (prev !== null && prev !== undefined) {
+    const d = v - prev;
+    if (Math.abs(d) >= 0.05) s += '<br><span class="' + ((lowerIsGood ? d < 0 : d > 0) ? 'dn' : 'up') + '">' + sign(d) + '</span>';
+  }
+  return s;
+}
+function chart(ws) {
+  const W = 340, H = 190, L = 34, R = 8, T = 10, B = 24;
+  const t = s => new Date(s.replace(/-/g, '/')).getTime();
+  const t0 = t(ws[0].d), t1 = Math.max(t(ws[ws.length - 1].d), t0 + 86400000);
+  let lo = Math.min.apply(null, ws.map(w => w.w)), hi = Math.max.apply(null, ws.map(w => w.w));
+  if (D.goalWeight && D.goalWeight > lo - 3) lo = Math.min(lo, D.goalWeight);
+  lo = Math.floor(lo - 0.5); hi = Math.ceil(hi + 0.5);
+  const x = s => L + (t(s) - t0) / (t1 - t0) * (W - L - R);
+  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let g = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto">';
+  const step = Math.max(1, Math.round((hi - lo) / 4));
+  for (let v = lo; v <= hi; v += step) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#eee"/><text x="' + (L - 4) + '" y="' + (y(v) + 4) + '" font-size="10" text-anchor="end" fill="#888">' + v + '</text>';
+  g += '<text x="' + L + '" y="' + (H - 6) + '" font-size="10" fill="#888">' + md(ws[0].d) + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" font-size="10" fill="#888" text-anchor="end">' + md(ws[ws.length - 1].d) + '</text>';
+  if (D.goalWeight && D.goalWeight >= lo) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(D.goalWeight) + '" y2="' + y(D.goalWeight) + '" stroke="#2e7d5b" stroke-dasharray="4 3"/>';
+  const avg = ws.map(w => { const near = ws.filter(o => t(o.d) <= t(w.d) && t(w.d) - t(o.d) < 7 * 86400000); return { d: w.d, v: near.reduce((s, o) => s + o.w, 0) / near.length }; });
+  g += '<polyline fill="none" stroke="#1E2D4F" stroke-width="2.5" points="' + avg.map(a => x(a.d) + ',' + y(a.v)).join(' ') + '"/>';
+  ws.forEach(w => { g += w.gym ? '<circle cx="' + x(w.d) + '" cy="' + y(w.w) + '" r="4" fill="#1E2D4F"/>' : '<circle cx="' + x(w.d) + '" cy="' + y(w.w) + '" r="2.5" fill="#F26D50"/>'; });
+  return g + '</svg>';
+}
+let moveDate = null, moveBase = null;
+const MOVES = ['ウォーキング', 'ジョギング', '自転車', '階段', 'ストレッチ', '水泳'], MINS = ['10分', '20分', '30分', '60分'], HOME_TR = 'おうちトレ';
+function moveHtml() {
+  const f = moveBase, chip = w => '<button type="button" class="chip mw" data-w="' + w + '">' + w + '</button>';
+  return (D.homework ? '<div class="card"><h3>🏠 おうちでやるトレーニング</h3><div class="hw">' + esc(D.homework) + '</div></div>' : '')
+    + '<div class="card"><h3>' + (moveDate === D.today ? '今日' : md(moveDate)) + 'の運動（ジム以外）</h3>'
+    + '<label class="f">歩数</label><input id="mS" type="number" inputmode="numeric" placeholder="例）6000" value="' + esc(f.steps) + '">'
+    + '<label class="f">やった運動</label><input id="mE" type="text" maxlength="200" placeholder="例）ウォーキング30分" value="' + esc(f.exercise) + '">'
+    + '<div class="chips">' + (D.homework ? [HOME_TR] : []).concat(MOVES).map(chip).join('') + '</div><div class="chips">' + MINS.map(chip).join('') + '</div>'
+    + '<p class="muted" style="margin:0 0 10px">押すと、上の欄に入ります（例：ウォーキング → 30分）</p>'
+    + '<button class="btn" type="button" id="mSave">' + (moveDate === D.today ? '今日' : 'この日') + 'の運動を保存</button></div>';
+}
+function bindMove() {
+  document.querySelectorAll('#v-train .date').forEach(b => { b.onclick = () => { moveDate = b.dataset.d; renderTrain(); }; });
+  document.querySelectorAll('#v-train .mw').forEach(b => { b.onclick = () => {
+    const x = $('mE'), v = x.value.trim().replace(/[、,]$/, ''), w = b.dataset.w;
+    x.value = (v + (v && !/分$/.test(w) ? '、' : '') + w).slice(0, 200);
+    dirty = true;
+  }; });
+  $('mSave').onclick = () => {
+    if (document.activeElement) document.activeElement.blur();
+    const base = moveBase, mine = JSON.parse(JSON.stringify(base)), btn = $('mSave');
+    mine.steps = $('mS').value.trim(); mine.exercise = $('mE').value.trim();
+    if (!mine.steps && !mine.exercise && !base.steps && !base.exercise) { say('歩数か、やった運動を入れてください。', true); return; }
+    if (mine.steps && lim(mine.steps, 0, 100000) === null) { say('歩数を確認してください。', true); return; }
+    btn.disabled = true; dirty = true;
+    latest().then(() => {
+      const sent = mergeForm(base, mine, formFor(mine.d));
+      save(btn, { send: to('', 'saveDay', sent), put: () => putMeal(sent), text: () => md(mine.d) + 'の運動を保存しました' });
+      if (view === 'train' && sub.train === 'in' && moveBase === base) { moveBase = null; renderTrain(); window.scrollTo(0, 0); }
+    }).catch(e => { btn.disabled = false; say(e.message, true); });
+  };
+}
+function movesHtml() {
+  const list = D.records.filter(moved);
+  if (!list.length) return '';
+  const week = list.filter(r => dayNum(D.today) - dayNum(r.d) < 7), st = week.filter(r => r.steps);
+  return '<div class="card"><h3>🏃 ジム以外の運動</h3><div class="kpis"><div class="kpi"><div class="v">' + week.length + '<small>日</small></div><div class="s">この7日で動いた日</div></div>'
+    + '<div class="kpi"><div class="v">' + (st.length ? Math.round(st.reduce((a, r) => a + r.steps, 0) / st.length).toLocaleString() : '−') + '</div><div class="s">この7日の歩数（平均）</div></div></div>'
+    + list.slice(0, 14).map(r => '<div class="mrow"><b>' + md(r.d) + '（' + wd(r.d) + '）</b>　' + [r.steps ? Number(r.steps).toLocaleString() + '歩' : '', esc(r.exercise)].filter(Boolean).join('・') + '</div>').join('') + '</div>';
+}
+function renderTrain() {
+  dirty = false;
+  let h = backBtn() + '<h2>🏃 運動</h2>' + seg('train');
+  if (sub.train === 'in') {
+    if (!moveDate || dayNum(D.today) - dayNum(moveDate) > D.editDays) moveDate = D.today;
+    moveBase = formFor(moveDate);
+    h += dateChips(moveDate, moved) + moveHtml()
+      + '<details class="card addbox" id="liftBox"><summary>🏋 重さ・回数も入れる（おうち・ほかのジムで）</summary><p class="muted">PROFIT GYMでの重さ・回数は、トレーナーが入れます。入れ忘れのときも、ここから入れられます。</p>' + trainForm('c') + '</details>';
+    $('v-train').innerHTML = h;
+    bindSeg('train', renderTrain);
+    bindMove();
+    bindTrainForm('c', () => { sub.train = 'see'; renderTrain(); window.scrollTo(0, 0); });
+    return;
+  }
+  h += liftGoalHtml('c') + prHtml(30) + bestsHtml() + sessionsHtml() + movesHtml();
+  if (D.homework) h += '<div class="card"><h3>おうちでやるトレーニング</h3><div class="hw">' + esc(D.homework) + '</div></div>';
+  $('v-train').innerHTML = h;
+  bindSeg('train', renderTrain);
+  bindLiftGoal('c');
+}
+start();
+</script>
+<script>
+(function () {
+  var PUSH_KEY = 'BH_QAt1-EBEnHC-bmTGdHnc9X4LkjAxuytBnZuuvk-5360lRjW-PkX6HIhZvePbirmI2C2C5JP-HZyrDzU3mE2o';
+  var PUSH = 'profitgym_push';
+  function keyBytes(s) {
+    var b = atob((s + '===='.slice(s.length % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    var a = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+    return a;
+  }
+  function tellServer(ep) {
+    return fetch(EXEC + '?me=' + encodeURIComponent(ME) + '&sub=' + encodeURIComponent(ep), { mode: 'no-cors' });
+  }
+  function bellHint(text) {
+    var bell = document.getElementById('bell');
+    var state = ''; try { state = localStorage.getItem(PUSH) || ''; } catch (e) {}
+    if (/^later:/.test(state) && Date.now() - Number(state.slice(6)) < 3 * 86400000) return;
+    bell.innerHTML = '<b>' + text + '</b><button class="x" id="bellX" type="button" aria-label="閉じる">✕</button>';
+    bell.style.display = 'flex';
+    document.getElementById('bellX').onclick = function () {
+      bell.style.display = 'none';
+      try { localStorage.setItem(PUSH, 'later:' + Date.now()); } catch (e) {}
+    };
+  }
+  function setupBell() {
+    var ua = navigator.userAgent;
+    var ios = /iPhone|iPad|iPod/.test(ua);
+    var home = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      if (/ Line\//i.test(ua)) bellHint('🔔 お知らせを受け取るには：右下の「︙」→「ブラウザで開く」→ ホーム画面に追加して、そのアイコンから開いてください');
+      else if (ios && !home) bellHint('🔔 お知らせを受け取るには：下の <span style="font-size:16px">⬆︎</span>（共有）→「ホーム画面に追加」→ ホーム画面の PROFIT GYM から開いてください');
+      else if (ios) bellHint('🔔 お知らせを受け取るには、iPhoneを最新のiOSに更新してください（設定 → 一般 → ソフトウェアアップデート）');
+      return;
+    }
+    var bell = document.getElementById('bell');
+    var state = ''; try { state = localStorage.getItem(PUSH) || ''; } catch (e) {}
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) {
+        if (sub && Notification.permission === 'granted') {
+          var today = new Date().toDateString();
+          if (state !== 'on:' + today) tellServer(sub.endpoint).then(function () { try { localStorage.setItem(PUSH, 'on:' + today); } catch (e) {} });
+          return;
+        }
+        if (Notification.permission === 'denied') {
+          bellHint(ios ? '🔔 お知らせがオフになっています：iPhoneの設定 → 通知 → PROFIT GYM →「通知を許可」をオン'
+                       : '🔔 お知らせがオフになっています：スマホの設定 → アプリ（または Chrome）→ 通知 → PROFIT GYM を許可');
+          return;
+        }
+        if (/^later:/.test(state) && Date.now() - Number(state.slice(6)) < 3 * 86400000) return;
+        bell.style.display = 'flex';
+        document.getElementById('bellX').onclick = function () {
+          bell.style.display = 'none';
+          try { localStorage.setItem(PUSH, 'later:' + Date.now()); } catch (e) {}
+        };
+        document.getElementById('bellOn').onclick = function () {
+          var btn = this; btn.disabled = true; btn.textContent = '設定中…';
+          Notification.requestPermission().then(function (p) {
+            if (p !== 'granted') throw new Error('許可されませんでした');
+            return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUSH_KEY) });
+          }).then(function (s) {
+            return tellServer(s.endpoint);
+          }).then(function () {
+            try { localStorage.setItem(PUSH, 'on:' + new Date().toDateString()); } catch (e) {}
+            bell.innerHTML = '<b>✅ 通知をオンにしました。アドバイスが届いたらお知らせします</b>';
+            setTimeout(function () { bell.style.display = 'none'; }, 3000);
+          }).catch(function () {
+            bell.innerHTML = '<b>通知をオンにできませんでした。スマホの設定で PROFIT GYM の通知を「許可」にしてください</b>';
+            setTimeout(function () { bell.style.display = 'none'; }, 6000);
+          });
+        };
+      });
+    }).catch(function () {});
+  }
+  if (ME && !BOOT.peek && false) setupBell();
+})();
+</script>
+</body>
+</html>
