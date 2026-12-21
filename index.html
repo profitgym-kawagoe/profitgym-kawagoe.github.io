@@ -646,7 +646,7 @@ function bookHtml() {
   if (B.notice) h += '<div class="card" style="background:#fff6f3;border:1px solid #F26D50;white-space:pre-line">📢 ' + esc(B.notice) + '</div>';
   h += '<div class="card"><h3>📅 ご予約</h3>';
   const tm = B.list.filter(x => x.tomorrow)[0];
-  if (tm) h += '<div class="bubble" style="margin-bottom:8px"><b>明日 ' + esc(tm.when.replace(/^.*）/, '')) + ' からトレーニングです</b><br>動きやすい服装・室内用シューズ・タオル・飲み物をお持ちください</div>';
+  if (tm) h += '<div class="bubble" style="margin-bottom:8px"><b>明日 ' + esc(tm.when.replace(/^.*）/, '')) + ' からトレーニングです</b><br>動きやすい服装でお越しください（シューズ・タオル・飲み物はお店でお貸しします）</div>';
   if (B.list.length) {
     h += B.list.map(x => '<div style="padding:6px 0;border-bottom:1px solid #eee"><b>' + esc(x.when) + '</b>　<span class="muted">' + esc(x.menu) + '</span></div>').join('');
   } else {
