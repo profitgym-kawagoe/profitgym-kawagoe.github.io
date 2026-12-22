@@ -134,6 +134,7 @@ ahead('bookStart', ['', '']);
   .btn:disabled{opacity:.5}
   .link{background:none;border:0;color:var(--navy);text-decoration:underline;font-size:14px;cursor:pointer;padding:10px 0;font-family:inherit;display:block;margin:6px auto 0}
   .member-link{display:block;width:fit-content;margin:2px 0 -10px auto;padding:8px 4px;font-size:13px;color:var(--navy)}
+  .trial-points{font-size:14px;line-height:1.8;padding:10px 14px}
   .summary{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border-left:4px solid var(--coral);border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:14px}
   .summary b{font-size:15px}
   #msg{margin:0 0 12px;font-weight:700;color:var(--navy);white-space:pre-line}
@@ -175,6 +176,11 @@ ahead('bookStart', ['', '']);
   <div id="msg"></div>
   <section id="picker" hidden>
     <div class="card" id="notice" hidden style="background:#fff6f3;border:1px solid var(--coral);white-space:pre-line;font-size:14px"></div>
+    <div class="card trial-points" id="trialPoints" hidden>
+      <div>✓ 手ぶらでOK（ウェア・シューズ・タオル・飲み物は無料）</div>
+      <div>✓ その場で入会を決める必要はありません</div>
+      <div>✓ 続ける場合は月2回 9,900円から（税込・最低4か月から）</div>
+    </div>
     <div class="card" id="memberBar" hidden style="font-size:14px"><span id="memberName"></span>
       <a id="memberBack" target="_top" style="float:right;color:var(--navy)">マイページに戻る</a></div>
     <div id="menuBox">
@@ -295,6 +301,7 @@ function show(...ids) {
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const firstMenu = () => Math.max(0, opts.menus.findIndex(m => m.trial === !BOOT.bk));
 function drawMenus() {
+  $('trialPoints').hidden = !BOOT.trial;
   const box = $('menuList');
   box.innerHTML = '';
   const order = opts.menus.map((m, i) => i).filter(i => !BOOT.trial || opts.menus[i].trial).sort((a, b) => opts.menus[b].trial - opts.menus[a].trial);
