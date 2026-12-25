@@ -6,6 +6,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>無料体験のご予約｜PROFIT GYM 川越市駅本店</title>
+<meta name="description" content="川越市駅から徒歩1分。マシンピラティスか筋トレを選べる、マンツーマンの無料体験（60分）です。手ぶらでOK（ウェア・シューズ・タオル・飲み物は無料）。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PROFIT GYM 川越市駅本店">
+<meta property="og:title" content="無料体験のご予約｜PROFIT GYM 川越市駅本店">
+<meta property="og:description" content="川越市駅から徒歩1分。マシンピラティスか筋トレを選べる、マンツーマンの無料体験（60分）です。手ぶらでOK（ウェア・シューズ・タオル・飲み物は無料）。">
+<meta property="og:url" content="https://profitgym-kawagoe.github.io/trial/">
+<meta property="og:image" content="https://profitgym-kawagoe.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1E2D4F">
 <link rel="icon" type="image/png" href="../icon-192.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -211,7 +221,7 @@ ahead('bookStart', ['', '']);
     <div class="summary"><div><b id="formWhen"></b><br><span id="formMenu"></span></div><button class="link" id="backPicker" type="button" style="margin:0">戻る</button></div>
     <form id="form" class="card">
       <label>お名前<input name="name" maxlength="40" autocomplete="name" required placeholder="例：川越 花子"></label>
-      <label>電話番号<input name="tel" type="tel" inputmode="tel" maxlength="13" autocomplete="tel" placeholder="例：09012345678"></label>
+      <label>電話番号<input name="tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="例：09012345678"></label>
       <label class="weekly" id="weeklyBox" hidden><input type="checkbox" id="weekly"> <span id="weeklyText">毎週この曜日・時間で固定予約にする</span>
         <small style="display:block">これから<span id="weeklyWeeks">4</span>週間先まで自動で入り、その先も毎日1週ずつ足されます。やめるときは「予約一覧」の固定予約から</small></label>
       <button class="btn primary" id="send">予約する</button>
@@ -249,6 +259,7 @@ ahead('bookStart', ['', '']);
       </dl>
     </div>
     <button class="btn primary" id="doneMore" type="button" hidden>続けて予約を入れる</button>
+    <a class="btn navy" id="doneLog" hidden>記録をつける（食事・体・運動）</a>
     <button class="btn ghost" id="again" type="button">予約画面に戻る</button>
     <button class="link" id="doneClose" type="button" hidden>LINEに戻る</button>
   </section>
@@ -257,7 +268,7 @@ ahead('bookStart', ['', '']);
     <form id="searchForm" class="card">
       <div class="note" id="searchOnce" hidden style="margin-bottom:10px">入れるのは、はじめの1回だけです。次からは、押すだけで予約の一覧が出ます。</div>
       <label>予約したお名前<input name="name" required maxlength="40" autocomplete="name"></label>
-      <label>電話番号<input name="tel" type="tel" inputmode="tel" maxlength="13" required autocomplete="tel"></label>
+      <label>電話番号<input name="tel" type="tel" inputmode="tel" maxlength="20" required autocomplete="tel"></label>
       <button class="btn navy" id="doSearch">予約を探す</button>
     </form>
     <div id="results"></div>
@@ -551,10 +562,22 @@ const YOU = 'profitgym_you';
 function joinLine(name, tel) {
   if (!BOOT.line || BOOT.bk) return;
   try { localStorage.setItem(YOU, JSON.stringify({ name: name, tel: tel })); } catch (e) {}
-  if (BOOT.lt) run(r => { try {
+  if (!BOOT.lt) return;
+  const end = () => { joining = false; if (!$('doneLog').hidden) logButton(); };
+  joining = true;
+  run(r => { try {
     if (r.key) { localStorage.setItem('profitgym_me', r.key); localStorage.removeItem('profitgym_bk'); localStorage.removeItem('profitgym_t'); }
     else { localStorage.setItem('profitgym_bk', r.bk); localStorage.setItem('profitgym_t', r.trial ? '1' : ''); }
-  } catch (e) {} }, () => {}).lineJoin(BOOT.lt, name, tel);
+  } catch (e) {} end(); }, end).lineJoin(BOOT.lt, name, tel);
+}
+let joining = false;
+function logButton() {
+  let me = '';
+  try { me = (localStorage.getItem('profitgym_me') || '').replace(/[^A-Za-z0-9]/g, ''); } catch (e) {}
+  const a = $('doneLog');
+  a.href = '../?me=' + me + '&in=line';
+  a.style.visibility = me ? '' : 'hidden';
+  a.hidden = !me && !joining;
 }
 function knownYou() { try { const p = JSON.parse(localStorage.getItem(YOU) || 'null'); return p && p.name && p.tel ? p : null; } catch (e) { return null; } }
 const SLOTS = 'profitgym_slots', COPY = 'profitgym_copy';
@@ -601,6 +624,8 @@ function showDone(r, title, who) {
   $('doneLine').hidden = $('doneLineNote').hidden = !!code || !!BOOT.line;
   $('doneMore').hidden = !code && (!fresh || trial);
   $('doneMore').textContent = code ? '続けて予約を入れる' : '別の日も予約する';
+  $('doneLog').hidden = true;
+  if (BOOT.line && fresh && !trial) logButton();
   $('again').textContent = code ? '予約一覧を見る' : '予約画面に戻る';
   $('again').onclick = code ? () => openTab('list') : goHome;
   $('again').hidden = !code && !!BOOT.line && !fresh;
