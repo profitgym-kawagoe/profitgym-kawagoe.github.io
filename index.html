@@ -21,8 +21,9 @@
   var EXEC = 'https://script.google.com/macros/s/AKfycbxa5GHsLhOJRnqOsKDK8nzxXEql3GiMPfJLj3y37NVdF-q4TDbHvpWFsIuR8D5yoteKtQ/exec';
   var NET = '通信が途切れました。電波のよい所で、もう一度お試しください。';
   var NET_BOOK = '通信が途切れたため、受け付けられたか分かりません。「戻る」を押し、「予約の変更・キャンセルはこちら」から、ご予約が入っているかお確かめください。';
-  var BOOK = ['book', 'changeBooking', 'cancelBooking', 'addWaitlist'];
-  var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan', 'logStep']);
+  var NET_LINE = '通信が途切れたため、受け付けられたか分かりません。この画面を閉じて、LINEの下のボタン「予約確認・キャンセル」で、お確かめください。';
+  var BOOK = ['book', 'changeBooking', 'cancelBooking'];
+  var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan', 'logStep', 'lineJoin']);
   var early = {}, bye = false;
   function leave(e) { bye = e.type === 'pagehide' || document.hidden; }
   window.addEventListener('pagehide', leave); window.addEventListener('pageshow', leave); document.addEventListener('visibilitychange', leave);
@@ -55,7 +56,7 @@
     });
   }
   function save(f, a) {
-    return post(f, a, 60000).catch(function (e) { throw BOOK.indexOf(f) < 0 ? e : new Error(NET_BOOK); });
+    return post(f, a, 60000).catch(function (e) { throw BOOK.indexOf(f) < 0 ? e : new Error(window.BOOT && BOOT.line ? NET_LINE : NET_BOOK); });
   }
   function call(f, a) {
     var k = JSON.stringify([f, a]), p = early[k];
@@ -75,11 +76,23 @@
   }
   window.google = { script: { run: runner() } };
   window.EXEC = EXEC;
+  // お店のLINEのトークに戻る（開いている画面を閉じる）。閉じられないとき（パソコンなど）は、ボタンに閉じ方を出す
+  window.closeLine = function (b) {
+    function no() { if (b) b.textContent = '右上の ✕ を押して、閉じてください'; }
+    function end() { try { liff.closeWindow(); } catch (e) {} setTimeout(no, 1200); }
+    if (window.liff) { end(); return; }
+    var s = document.createElement('script');
+    s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; s.onload = end; s.onerror = no;
+    document.head.appendChild(s);
+  };
   window.ahead = function (f, a) { var p = early[JSON.stringify([f, a])] = read(f, a); p.catch(function () {}); };
 })();
 (function () {
   var q = new URLSearchParams(location.search), me = q.get('me') || '', peek = q.get('peek') === '1', leave = '';
-  if (/ Line\//i.test(navigator.userAgent) && !/openExternalBrowser=1/.test(location.search)) {
+  // お店のLINEのメニューから来たとき（line/ が印を付ける）は、LINEの中のまま開く。リンクをLINEで送ってもらった方は、今までどおり、いつものブラウザーで開き直す（ホーム画面に追加するため）
+  var inLine = q.get('in') === 'line', go = q.get('go') || '';
+  try { if (inLine) sessionStorage.setItem('profitgym_line', '1'); else inLine = sessionStorage.getItem('profitgym_line') === '1'; } catch (e) {}
+  if (!inLine && / Line\//i.test(navigator.userAgent) && !/openExternalBrowser=1/.test(location.search)) {
     leave = location.pathname + (location.search ? location.search + '&' : '?') + 'openExternalBrowser=1';
   }
   try {
@@ -88,7 +101,7 @@
   } catch (e) {}
   if (me === 'staff') leave = EXEC + '?me=staff';
   window.ME = /^[A-Za-z0-9]+$/.test(me) && me !== 'staff' ? me : '';
-  window.BOOT = { copy: true, peek: peek, book: 'yoyaku/?' + (peek ? 'peek=1&' : '') + 'bk=',
+  window.BOOT = { copy: true, peek: peek, line: inLine, go: /^(meal|body|move)$/.test(go) ? go : '', book: 'yoyaku/?' + (peek ? 'peek=1&' : '') + 'bk=',
     noKey: 'このページは会員様専用です。ジムでトレーナーが見せるQRコードを、スマホのカメラで読み取ってください。' };
   if (leave) location.replace(leave);
   else if (ME) { ahead('myData', [ME, peek]); ahead('myBooking', [ME]); }
@@ -212,6 +225,7 @@
   .cg{color:var(--coral);font-size:16px}
   .tips{margin-top:10px;font-size:14px;line-height:1.8}
   .back{background:none;border:0;color:var(--navy);font-family:inherit;font-size:14px;cursor:pointer;padding:4px 0;text-decoration:underline}
+  .goback{display:inline-block;border:2px solid var(--navy);background:#fff;color:var(--navy);border-radius:12px;padding:10px 18px;margin:0 0 12px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
   .seg{display:flex;background:#fff;border:2px solid var(--navy);border-radius:12px;overflow:hidden;margin-bottom:14px}
   .seg button{flex:1;padding:11px 2px;border:0;background:#fff;color:var(--navy);font-weight:700;font-family:inherit;font-size:15px;cursor:pointer}
   .seg button + button{border-left:1px solid var(--navy)}
@@ -256,7 +270,7 @@
   [hidden]{display:none !important}
 </style>
 </head>
-<body data-line="https://lin.ee/JWS28nH">
+<body data-line="https://line.me/R/ti/p/%40341rsydj">
 <div class="bell" id="bell"><b>🔔 トレーナーのアドバイスが届いたら、スマホにお知らせします</b><button class="on" id="bellOn" type="button">オンにする</button><button class="x" id="bellX" type="button" aria-label="閉じる">✕</button></div>
 <header>
   <div class="logo">PROFIT <span>GYM</span></div>
@@ -271,7 +285,7 @@
     <div class="card">
       <p id="failText"></p>
       <button class="btn navy" id="retry" type="button" hidden style="margin-bottom:10px">もう一度読み込む</button>
-      <a class="btn" href="https://lin.ee/JWS28nH">お店のLINEを開く</a>
+      <a class="btn" href="https://line.me/R/ti/p/%40341rsydj">お店のLINEを開く</a>
     </div>
   </section>
   <section id="v-home" hidden></section>
@@ -282,7 +296,7 @@
 <nav id="nav" hidden>
   <button type="button" data-v="home" class="on"><b>⌂</b>ホーム</button>
   <button type="button" data-v="meal"><b>🍚</b>食事<span class="dot" id="dotMeal" hidden></span></button>
-  <button type="button" data-v="train"><b>🏋</b>重量</button>
+  <button type="button" data-v="train"><b>🏃</b>運動</button>
   <button type="button" data-v="body"><b>⚖️</b>体組成</button>
 </nav>
 <div id="note" class="note" role="status" hidden><span id="noteText"></span><div id="noteBtns" hidden><button type="button" id="noteGo">もう一度送る</button><button type="button" id="noteNo">やめる</button></div></div>
@@ -397,7 +411,7 @@ function start() {
   }
   sync();
 }
-function openApp() { $('nav').hidden = false; custSwitch(); go(view); }
+function openApp() { if (!ONE) { $('nav').hidden = false; custSwitch(); } go(view, GO && GO[1]); }
 const PEEK = !!BOOT.peek;
 const COPY = 'profitgym_copy', KARTE_MS = 10 * 60000;
 const jst = t => new Date(t + 9 * 3600000).toISOString().slice(0, 10);
@@ -462,7 +476,7 @@ function sync() {
   }, e => {
     syncing = null;
     const dead = /このリンクは|リンクが正しく/.test(e.message);
-    if (dead) { try { localStorage.removeItem(COPY); } catch (x) {} }
+    if (dead) { try { localStorage.removeItem(COPY); if (BOOT.line) localStorage.removeItem('profitgym_me'); } catch (x) {} }
     upd('');
     if (dead || !D) fail(e.message, !dead); else upd('前回の内容です（押すと更新）');
     throw e;
@@ -561,7 +575,10 @@ document.querySelector('main').addEventListener('click', e => {
 function comeBack(ms) {
   if (STAFF) { if (S && !$('s-app').hidden && Date.now() - staffAt > ms) reloadStaff(); return; }
   if (!D || Date.now() - lastSync < ms) return;
-  if (D.today !== jst(Date.now()) && !dirty) { D.today = jst(Date.now()); pickDate = null; redraw(); }
+  if (D.today !== jst(Date.now()) && !dirty) {
+    D.today = jst(Date.now()); pickDate = moveDate = null;
+    if (!saving && (view === 'body' || view === 'train') && sub[view] === 'in') still(VIEWS[view]); else redraw();
+  }
   sync();
 }
 document.addEventListener('visibilitychange', e => {
@@ -572,11 +589,16 @@ document.addEventListener('visibilitychange', e => {
 window.addEventListener('pageshow', e => { if (e.persisted) comeBack(0); });
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => go(b.dataset.v); });
 const sub = { meal: 'in', train: 'see', body: 'in' };
+const GO = { meal: ['meal', 'in'], body: ['body', 'in'], move: ['train', 'in'] }[BOOT.go];
+if (GO) view = GO[0];
+const ONE = !!(BOOT.line && GO);
+const backBtn = () => '<button type="button" class="goback">' + (ONE ? '← LINEに戻る' : '← 戻る') + '</button>';
 function seg(v) {
   return '<div class="seg" data-for="' + v + '"><button type="button" data-s="in" class="' + (sub[v] === 'in' ? 'on' : '') + '">✏️ 入れる</button>'
     + '<button type="button" data-s="see" class="' + (sub[v] === 'see' ? 'on' : '') + '">📖 これまでの記録</button></div>';
 }
 function bindSeg(v, render) {
+  document.querySelector('#v-' + v + ' .goback').onclick = e => { if (ONE) closeLine(e.currentTarget); else go('home'); };
   document.querySelectorAll('.seg[data-for="' + v + '"] button').forEach(b => { b.onclick = () => { sub[v] = b.dataset.s; say(''); mealSaved = ''; render(); window.scrollTo(0, 0); }; });
 }
 function go(v, s) {
@@ -602,12 +624,12 @@ function renderHome() {
   const first = ws[0], last = ws[ws.length - 1];
   const today = D.records.filter(r => r.d === D.today)[0];
   const latestComment = D.records.filter(r => r.comment)[0];
-  const trToday = D.sessions.some(s => s.d === D.today), bdToday = D.body.some(b => b.d === D.today);
+  const trToday = D.sessions.some(s => s.d === D.today) || moved(today), bdToday = D.body.some(b => b.d === D.today);
   const ck = on => on ? '<span class="ck">✓今日入れた</span>' : '<span class="ck">&nbsp;</span>';
   let h = installHtml() + goalPlanHtml('c') + '<div id="bookCard">' + bookHtml() + '</div><div class="go3">'
-    + '<button type="button" data-go="meal" data-s="in"><b>🍚</b>食事を<br>入れる' + ck(today) + '</button>'
+    + '<button type="button" data-go="meal" data-s="in"><b>🍚</b>食事を<br>入れる' + ck(ate(today)) + '</button>'
     + '<button type="button" data-go="body" data-s="in"><b>⚖️</b>体組成を<br>入れる' + ck(bdToday) + '</button>'
-    + '<button type="button" data-go="train" data-s="see"><b>🏋</b>重量を<br>見る' + ck(trToday) + '</button></div>';
+    + '<button type="button" data-go="train" data-s="in"><b>🏃</b>運動を<br>入れる' + ck(trToday) + '</button></div>';
   h += '<div class="card"><div class="muted">いまの体重</div>';
   if (last) {
     h += '<div class="big">' + r1(last.w) + '<small> kg</small></div><div class="muted">' + md(last.d) + (last.gym ? '（ジムで測定）' : '（ご自分で記録）') + '</div>';
@@ -630,14 +652,15 @@ function renderHome() {
     h += '<div class="card"><h3>おうちでやるトレーニング</h3><div class="hw">' + esc(D.homework) + '</div>'
       + (D.homeworkAt ? '<p class="muted">' + md(D.homeworkAt) + ' トレーナーが更新</p>' : '') + '</div>';
   }
-  h += '<div class="card"><p class="muted">このページをホーム画面に追加すると、アプリのようにすぐ開けます（Safariは共有ボタン →「ホーム画面に追加」）。</p>'
+  h += '<div class="card"><p class="muted">' + (BOOT.line ? 'この画面は、お店のLINEのメニューから、いつでも開けます。' : 'このページをホーム画面に追加すると、アプリのようにすぐ開けます（Safariは共有ボタン →「ホーム画面に追加」）。') + '</p>'
     + '<a class="btn ghost" href="' + LINE_URL + '">お店のLINEで相談する</a></div>';
   $('v-home').innerHTML = h;
   bindGoalPlan('c');
-  document.querySelectorAll('.go3 button').forEach(b => { b.onclick = () => { if (b.dataset.go === 'meal') pickDate = D.today; go(b.dataset.go, b.dataset.s); }; });
+  document.querySelectorAll('.go3 button').forEach(b => { b.onclick = () => { if (b.dataset.go === 'meal') pickDate = D.today; if (b.dataset.go === 'train') moveDate = D.today; go(b.dataset.go, b.dataset.s); }; });
   if ($('instClose')) $('instClose').onclick = () => { try { localStorage.setItem(INST, '1'); } catch (e) {} renderHome(); };
   if ($('hComments')) $('hComments').onclick = () => go('meal', 'see');
 }
+const yenText = n => Number(n || 0).toLocaleString('ja-JP') + '円';
 let B = null;
 function bookHtml() {
   const btn = '<p></p><a class="btn" style="background:#F26D50;color:#fff" href="' + esc(bookLink('')) + '" target="_top">予約する</a>';
@@ -654,7 +677,11 @@ function bookHtml() {
   }
   if (B.quota.length) {
     h += '<div class="kpis" style="margin-top:10px">' + B.quota.map(q => '<div class="kpi"><div class="v">' + q.left + '<small>回</small></div><div class="s">' + q.month + '月の残り（月' + q.limit + '回）</div></div>').join('') + '</div>';
+    const can = B.quota.filter(q => q.price), out = can.filter(q => q.left <= 0), one = out[0] || can[0];
+    if (one) h += '<p class="' + (out.length ? '' : 'muted') + '" style="margin:8px 0 0">🎫 ' + (out.length ? '<b>' + out.map(q => q.month + '月').join('・') + 'は使い切りました。</b>' : '使い切ったあとも、')
+      + '追加チケット（1回 ' + yenText(one.price) + '）で予約できます。お支払いは次に来た時です。</p>';
   }
+  if (B.owe && B.owe.length) h += '<div class="askq">🎫 追加チケット ' + B.owe.map(t => t.month + '月分 ' + yenText(t.yen)).join('・') + '　お支払いは、次に来た時にお願いします</div>';
   h += btn;
   if (B.list.length) h += '<a class="btn ghost" href="' + esc(bookLink('manage')) + '" target="_top" style="margin-top:8px">予約の変更・キャンセル</a>'
     + '<p class="muted" style="font-size:12px">変更・キャンセルは前日' + B.cancelHour + '時まで。それ以降はお店のLINEへ</p>';
@@ -665,7 +692,7 @@ function installHtml() {
   let standalone = false, closed = false;
   try { standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches || window.top.navigator.standalone === true; } catch (e) {}
   try { closed = localStorage.getItem(INST) === '1'; } catch (e) {}
-  if (standalone || closed) return '';
+  if (standalone || closed || BOOT.line) return '';
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), line = / Line\//.test(ua);
   let h = '<div class="card pr-card"><h3>📱 このページをアプリにしましょう</h3>';
   if (line) h += '<p>① 右下（または右上）の「…」→「<b>ブラウザで開く</b>」<br>② 開いた画面で <b>共有ボタン（□に↑）</b> →「<b>ホーム画面に追加</b>」→「追加」<br>スマホにPROFIT GYMのアイコンができます。</p>';
@@ -683,6 +710,17 @@ function exName(n) {
 function setText(sets) {
   return sets.map(s => (s.kg != null ? s.kg + 'kg' : '') + (s.reps != null ? (s.kg != null ? '×' : '') + s.reps + '回' : '') + (s.sets ? '×' + s.sets + 'セット' : '')).join('・') || '';
 }
+function dateChips(on, has) {
+  let h = '<div class="dates">';
+  for (let i = 0; i <= D.editDays; i++) {
+    const d = new Date(D.today.replace(/-/g, '/')); d.setDate(d.getDate() - i);
+    const s = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    h += '<button type="button" class="date ' + (s === on ? 'on' : '') + '" data-d="' + s + '">' + (i === 0 ? '今日' : i === 1 ? '昨日' : md(s)) + '<br><span class="muted" style="color:inherit">' + wd(s) + '</span>' + (has(D.records.filter(r => r.d === s)[0]) ? '<div class="ck">✓記録</div>' : '') + '</button>';
+  }
+  return h + '</div>';
+}
+const ate = r => !!r && (MEALS.some(m => r.meals[m]) || !!(r.stress || r.hunger || r.note || r.question || r.weight));
+const moved = r => !!r && !!(r.steps || r.exercise);
 function blankForm(d) {
   const meals = {};
   MEALS.forEach(m => { meals[m] = { t: '', p: '', x: '', c: '', ph: [] }; });
@@ -718,7 +756,7 @@ function renderMeal() {
   dirty = false;
   if (D.newComments && !PEEK) run(() => { D.newComments = 0; $('dotMeal').hidden = true; keepCopy(); }, () => {}).markSeen(KEY);
   if (sub.meal === 'see') {
-    $('v-meal').innerHTML = '<h2>🍚 食事</h2>' + seg('meal')
+    $('v-meal').innerHTML = backBtn() + '<h2>🍚 食事</h2>' + seg('meal')
       + '<div class="card" id="pastList"><h3>これまでの食事とトレーナーのアドバイス</h3>' + pastHtml() + '</div>' + tipsHtml();
     bindSeg('meal', renderMeal);
     return;
@@ -726,15 +764,7 @@ function renderMeal() {
   if (!pickDate) pickDate = D.today;
   form = formFor(pickDate);
   formBase = JSON.parse(JSON.stringify(form));
-  const has = {};
-  D.records.forEach(r => { has[r.d] = true; });
-  let h = '<h2>🍚 食事</h2>' + seg('meal') + '<div class="dates">';
-  for (let i = 0; i <= D.editDays; i++) {
-    const d = new Date(D.today.replace(/-/g, '/')); d.setDate(d.getDate() - i);
-    const s = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-    h += '<button type="button" class="date ' + (s === pickDate ? 'on' : '') + '" data-d="' + s + '">' + (i === 0 ? '今日' : i === 1 ? '昨日' : md(s)) + '<br><span class="muted" style="color:inherit">' + wd(s) + '</span>' + (has[s] ? '<div class="ck">✓記録</div>' : '') + '</button>';
-  }
-  h += '</div>';
+  let h = backBtn() + '<h2>🍚 食事</h2>' + seg('meal') + dateChips(pickDate, ate);
   if (form.comment) h += '<div class="bubble"><span class="who">トレーナーから（' + esc(form.commentAt) + '）</span>' + esc(form.comment) + '</div><p></p>';
   MEALS.forEach(m => {
     const x = form.meals[m];
@@ -748,10 +778,8 @@ function renderMeal() {
   if (form.question && !form.asking && form.comment) h += '<p class="muted" style="margin:0 0 6px">前の質問には上の「トレーナーから」でお答えしています。</p>';
   else if (form.question) h += '<p class="muted" style="margin:0 0 6px">トレーナーが確認中です。お答えはこのアプリに届きます。</p>';
   h += '<textarea id="fQ" maxlength="500" placeholder="例）夜にお腹がすいたとき、何を食べたらいいですか？（なければ空のままでOK）">' + esc(form.question) + '</textarea></div>';
-  const dayFilled = form.steps || form.exercise || form.stress || form.hunger || form.note;
-  h += '<details class="card tip"' + (dayFilled ? ' open' : '') + '><summary>＋ 歩数・運動・ストレス・ひとこと（書きたいときだけ）</summary>';
-  h += '<label class="f">歩数</label><input id="fS" type="number" inputmode="numeric" value="' + esc(form.steps) + '">';
-  h += '<label class="f">運動（ジム以外）</label><input id="fE" type="text" placeholder="例）ウォーキング30分、自転車40分" value="' + esc(form.exercise) + '">';
+  const dayFilled = form.stress || form.hunger || form.note;
+  h += '<details class="card tip"' + (dayFilled ? ' open' : '') + '><summary>＋ ストレス・空腹感・ひとこと（書きたいときだけ）</summary>';
   h += '<label class="f">ストレス（1 少ない 〜 10 とても多い）</label><div class="scale" id="fStress">' + scale(form.stress) + '</div>';
   h += '<label class="f">空腹感（1 空いていない 〜 10 とても空いた）</label><div class="scale" id="fHunger">' + scale(form.hunger) + '</div>';
   h += '<label class="f">この日のひとこと（体調など）</label><textarea id="fN" placeholder="例）便通がよくなりました／よく眠れました">' + esc(form.note) + '</textarea>';
@@ -828,7 +856,7 @@ function sendPhoto(m, x, data) {
   sends[tmp].catch(() => {});
   drawPhotos(m);
 }
-function readForm() { form.steps = $('fS').value; form.exercise = $('fE').value; form.note = $('fN').value; form.question = $('fQ').value.trim(); }
+function readForm() { form.note = $('fN').value; form.question = $('fQ').value.trim(); }
 function putMeal(f) {
   const meals = {}, i = D.records.findIndex(x => x.d === f.d);
   MEALS.forEach(m => {
@@ -892,12 +920,13 @@ function lineText(f) {
   return t.trim();
 }
 function pastHtml() {
-  if (!D.records.length) return '<p class="muted">まだ記録がありません。</p>';
-  return D.records.slice(0, 30).map(r => {
+  const list = D.records.filter(r => ate(r) || r.comment || !moved(r));
+  if (!list.length) return '<p class="muted">まだ記録がありません。</p>';
+  return list.slice(0, 30).map(r => {
     const lines = [];
     MEALS.forEach(m => { const x = r.meals[m]; if (x && (x.x || x.c || (x.ph && x.ph.length))) lines.push(MEAL_NAME[m] + (x.t ? '(' + x.t + ')' : '') + '：' + (x.x || '').replace(/\n/g, '、') + (x.ph && x.ph.length ? ' 📷' + x.ph.length : '') + (x.c ? '\n　💬 ' + x.c : '')); });
     const b = [];
-    if (r.weight) b.push('体重 ' + r.weight + 'kg'); if (r.steps) b.push(Number(r.steps).toLocaleString() + '歩');
+    if (r.weight) b.push('体重 ' + r.weight + 'kg');
     if (b.length) lines.push(b.join('・'));
     return '<div class="rec"><span class="d">' + md(r.d) + '（' + wd(r.d) + '）</span>\n' + esc(lines.join('\n'))
       + (r.question ? '<div class="askq">❓ あなたの質問：' + esc(r.question) + (r.asking ? '\n<span class="muted">（トレーナーが確認中）</span>' : '') + '</div>' : '')
@@ -916,7 +945,7 @@ function tipsHtml() {
 }
 function renderBody() {
   dirty = false;
-  let h = '<h2>⚖️ 体組成</h2>' + seg('body');
+  let h = backBtn() + '<h2>⚖️ 体組成</h2>' + seg('body');
   if (sub.body === 'in') {
     h += bodyForm('c');
     $('v-body').innerHTML = h;
@@ -1364,17 +1393,62 @@ function chart(ws) {
   ws.forEach(w => { g += w.gym ? '<circle cx="' + x(w.d) + '" cy="' + y(w.w) + '" r="4" fill="#1E2D4F"/>' : '<circle cx="' + x(w.d) + '" cy="' + y(w.w) + '" r="2.5" fill="#F26D50"/>'; });
   return g + '</svg>';
 }
+let moveDate = null, moveBase = null;
+const MOVES = ['ウォーキング', 'ジョギング', '自転車', '階段', 'ストレッチ', '水泳'], MINS = ['10分', '20分', '30分', '60分'], HOME_TR = 'おうちトレ';
+function moveHtml() {
+  const f = moveBase, chip = w => '<button type="button" class="chip mw" data-w="' + w + '">' + w + '</button>';
+  return (D.homework ? '<div class="card"><h3>🏠 おうちでやるトレーニング</h3><div class="hw">' + esc(D.homework) + '</div></div>' : '')
+    + '<div class="card"><h3>' + (moveDate === D.today ? '今日' : md(moveDate)) + 'の運動（ジム以外）</h3>'
+    + '<label class="f">歩数</label><input id="mS" type="number" inputmode="numeric" placeholder="例）6000" value="' + esc(f.steps) + '">'
+    + '<label class="f">やった運動</label><input id="mE" type="text" maxlength="200" placeholder="例）ウォーキング30分" value="' + esc(f.exercise) + '">'
+    + '<div class="chips">' + (D.homework ? [HOME_TR] : []).concat(MOVES).map(chip).join('') + '</div><div class="chips">' + MINS.map(chip).join('') + '</div>'
+    + '<p class="muted" style="margin:0 0 10px">押すと、上の欄に入ります（例：ウォーキング → 30分）</p>'
+    + '<button class="btn" type="button" id="mSave">' + (moveDate === D.today ? '今日' : 'この日') + 'の運動を保存</button></div>';
+}
+function bindMove() {
+  document.querySelectorAll('#v-train .date').forEach(b => { b.onclick = () => { moveDate = b.dataset.d; renderTrain(); }; });
+  document.querySelectorAll('#v-train .mw').forEach(b => { b.onclick = () => {
+    const x = $('mE'), v = x.value.trim().replace(/[、,]$/, ''), w = b.dataset.w;
+    x.value = (v + (v && !/分$/.test(w) ? '、' : '') + w).slice(0, 200);
+    dirty = true;
+  }; });
+  $('mSave').onclick = () => {
+    if (document.activeElement) document.activeElement.blur();
+    const base = moveBase, mine = JSON.parse(JSON.stringify(base)), btn = $('mSave');
+    mine.steps = $('mS').value.trim(); mine.exercise = $('mE').value.trim();
+    if (!mine.steps && !mine.exercise && !base.steps && !base.exercise) { say('歩数か、やった運動を入れてください。', true); return; }
+    if (mine.steps && lim(mine.steps, 0, 100000) === null) { say('歩数を確認してください。', true); return; }
+    btn.disabled = true; dirty = true;
+    latest().then(() => {
+      const sent = mergeForm(base, mine, formFor(mine.d));
+      save(btn, { send: to('', 'saveDay', sent), put: () => putMeal(sent), text: () => md(mine.d) + 'の運動を保存しました' });
+      if (view === 'train' && sub.train === 'in' && moveBase === base) { moveBase = null; renderTrain(); window.scrollTo(0, 0); }
+    }).catch(e => { btn.disabled = false; say(e.message, true); });
+  };
+}
+function movesHtml() {
+  const list = D.records.filter(moved);
+  if (!list.length) return '';
+  const week = list.filter(r => dayNum(D.today) - dayNum(r.d) < 7), st = week.filter(r => r.steps);
+  return '<div class="card"><h3>🏃 ジム以外の運動</h3><div class="kpis"><div class="kpi"><div class="v">' + week.length + '<small>日</small></div><div class="s">この7日で動いた日</div></div>'
+    + '<div class="kpi"><div class="v">' + (st.length ? Math.round(st.reduce((a, r) => a + r.steps, 0) / st.length).toLocaleString() : '−') + '</div><div class="s">この7日の歩数（平均）</div></div></div>'
+    + list.slice(0, 14).map(r => '<div class="mrow"><b>' + md(r.d) + '（' + wd(r.d) + '）</b>　' + [r.steps ? Number(r.steps).toLocaleString() + '歩' : '', esc(r.exercise)].filter(Boolean).join('・') + '</div>').join('') + '</div>';
+}
 function renderTrain() {
   dirty = false;
-  let h = '<h2>🏋 重量</h2>' + seg('train');
+  let h = backBtn() + '<h2>🏃 運動</h2>' + seg('train');
   if (sub.train === 'in') {
-    h += '<p class="muted">ジムでの重量・回数はトレーナーが入れます。入れ忘れや、おうち・ほかのジムでのトレーニングはここから入れられます。</p>' + trainForm('c');
+    if (!moveDate || dayNum(D.today) - dayNum(moveDate) > D.editDays) moveDate = D.today;
+    moveBase = formFor(moveDate);
+    h += dateChips(moveDate, moved) + moveHtml()
+      + '<details class="card addbox" id="liftBox"><summary>🏋 重さ・回数も入れる（おうち・ほかのジムで）</summary><p class="muted">PROFIT GYMでの重さ・回数は、トレーナーが入れます。入れ忘れのときも、ここから入れられます。</p>' + trainForm('c') + '</details>';
     $('v-train').innerHTML = h;
     bindSeg('train', renderTrain);
+    bindMove();
     bindTrainForm('c', () => { sub.train = 'see'; renderTrain(); window.scrollTo(0, 0); });
     return;
   }
-  h += liftGoalHtml('c') + prHtml(30) + bestsHtml() + sessionsHtml();
+  h += liftGoalHtml('c') + prHtml(30) + bestsHtml() + sessionsHtml() + movesHtml();
   if (D.homework) h += '<div class="card"><h3>おうちでやるトレーニング</h3><div class="hw">' + esc(D.homework) + '</div></div>';
   $('v-train').innerHTML = h;
   bindSeg('train', renderTrain);
@@ -1455,7 +1529,7 @@ start();
       });
     }).catch(function () {});
   }
-  if (ME && !BOOT.peek) setupBell();
+  if (ME && !BOOT.peek && !BOOT.line) setupBell();
 })();
 </script>
 </body>
