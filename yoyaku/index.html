@@ -5,7 +5,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>ご予約｜PROFIT GYM</title>
+<title>ご予約｜PROFIT GYM 川越市駅本店</title>
+<meta name="description" content="川越市駅から徒歩1分。はじめての方の無料体験も、会員の方のご予約も、こちらからどうぞ。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PROFIT GYM 川越市駅本店">
+<meta property="og:title" content="ご予約｜PROFIT GYM 川越市駅本店">
+<meta property="og:description" content="川越市駅から徒歩1分。はじめての方の無料体験も、会員の方のご予約も、こちらからどうぞ。">
+<meta property="og:url" content="https://profitgym-kawagoe.github.io/yoyaku/">
+<meta property="og:image" content="https://profitgym-kawagoe.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1E2D4F">
 <link rel="icon" type="image/png" href="../icon-192.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -86,7 +96,7 @@
   var q = new URLSearchParams(location.search), peek = q.get('peek') === '1';
   var bk = (q.get('bk') || '').replace(/[^A-Za-z0-9]/g, ''), go = q.get('go') === (bk ? 'manage' : 'find') ? q.get('go') : '';
   var line = q.get('in') === 'line', lt = ''; if (line) try { lt = sessionStorage.getItem('profitgym_lt') || ''; } catch (e) {}
-  window.BOOT = { opts: {"shop":"PROFIT GYM","menus":[{"name":"無料体験トレーニング（60分）","min":60,"note":"カウンセリング＋姿勢チェック＋トレーニング。当日、マシンピラティスか筋トレを選べます","trial":true},{"name":"トレーニング（40分）","min":40,"note":"会員の方","trial":false},{"name":"トレーニング（60分）","min":60,"note":"会員の方","trial":false}],"trainers":[],"cancelHour":22,"bookHour":22,"fixedWeeks":4,"lateHour":12,"notice":"","address":"埼玉県川越市六軒町1丁目2-1","access":"東武東上線 川越市駅 徒歩1分／西武新宿線 本川越駅 徒歩5分","mapUrl":"https://www.google.com/maps/search/?api=1&query=PROFIT+GYM+%E5%B7%9D%E8%B6%8A%E5%B8%82%E9%A7%85","bring":"動きやすい服装（シューズ・タオル・飲み物はお店でお貸しします）","trialBring":"手ぶらでOKです（ウェア・シューズ・タオル・飲み物は、すべて無料でお貸しします）","trialFlow":"カウンセリングと姿勢チェックのあと、マシンピラティスか筋トレを、当日選んで体験できます。5分ほど前にお越しください。"}, bk: bk, kaiin: !line || !!bk, go: go, peek: peek, line: line, lt: lt, trialFirst: line && (!bk || q.get('t') === '1'), home: /^y/.test(bk) ? '../line/?go=home' : bk ? '../?' + (peek ? 'peek=1&' : '') + 'me=' + bk : '' };
+  window.BOOT = { opts: {"shop":"PROFIT GYM","menus":[{"name":"無料体験トレーニング（60分）","min":60,"note":"カウンセリング＋姿勢チェック＋トレーニング。当日、マシンピラティスか筋トレを選べます","trial":true},{"name":"トレーニング（40分）","min":40,"note":"会員の方","trial":false},{"name":"トレーニング（60分）","min":60,"note":"会員の方","trial":false}],"trainers":[],"cancelHour":22,"bookHour":22,"fixedWeeks":4,"lateHour":12,"notice":"","address":"埼玉県川越市六軒町1丁目2-1","access":"東武東上線 川越市駅 徒歩1分／西武新宿線 本川越駅 徒歩5分","mapUrl":"https://www.google.com/maps/search/?api=1&query=PROFIT+GYM+%E5%B7%9D%E8%B6%8A%E5%B8%82%E9%A7%85","bring":"動きやすい服装（シューズ・タオル・飲み物はお店でお貸しします）","trialBring":"手ぶらでOKです（ウェア・シューズ・タオル・飲み物は、すべて無料でお貸しします）","trialFlow":"カウンセリングと姿勢チェックのあと、マシンピラティスか筋トレを、当日選んで体験できます。5分ほど前にお越しください。"}, bk: bk, kaiin: !line || !!bk, go: go, peek: peek, line: line, lt: lt, trialFirst: line ? !bk || q.get('t') === '1' : !bk && /^(hp|ads)$/.test(q.get('from') || ''), home: /^y/.test(bk) ? '../line/?go=home' : bk ? '../?' + (peek ? 'peek=1&' : '') + 'me=' + bk : '' };
   var you = null; if (line && !bk) try { you = JSON.parse(localStorage.getItem('profitgym_you') || 'null'); } catch (e) {}
   if (go === 'find' && line) { if (you && you.name && you.tel) ahead('findBookings', [you.name, you.tel]); }
   else if (go === 'manage') ahead('bookStart', [bk, go]);
@@ -214,7 +224,7 @@
     <div class="summary"><div><b id="formWhen"></b><br><span id="formMenu"></span></div><button class="link" id="backPicker" type="button" style="margin:0">戻る</button></div>
     <form id="form" class="card">
       <label>お名前<input name="name" maxlength="40" autocomplete="name" required placeholder="例：川越 花子"></label>
-      <label>電話番号<input name="tel" type="tel" inputmode="tel" maxlength="13" autocomplete="tel" placeholder="例：09012345678"></label>
+      <label>電話番号<input name="tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="例：09012345678"></label>
       <label class="weekly" id="weeklyBox" hidden><input type="checkbox" id="weekly"> <span id="weeklyText">毎週この曜日・時間で固定予約にする</span>
         <small style="display:block">これから<span id="weeklyWeeks">4</span>週間先まで自動で入り、その先も毎日1週ずつ足されます。やめるときは「予約一覧」の固定予約から</small></label>
       <button class="btn primary" id="send">予約する</button>
@@ -252,6 +262,7 @@
       </dl>
     </div>
     <button class="btn primary" id="doneMore" type="button" hidden>続けて予約を入れる</button>
+    <a class="btn navy" id="doneLog" hidden>記録をつける（食事・体・運動）</a>
     <button class="btn ghost" id="again" type="button">予約画面に戻る</button>
     <button class="link" id="doneClose" type="button" hidden>LINEに戻る</button>
   </section>
@@ -260,7 +271,7 @@
     <form id="searchForm" class="card">
       <div class="note" id="searchOnce" hidden style="margin-bottom:10px">入れるのは、はじめの1回だけです。次からは、押すだけで予約の一覧が出ます。</div>
       <label>予約したお名前<input name="name" required maxlength="40" autocomplete="name"></label>
-      <label>電話番号<input name="tel" type="tel" inputmode="tel" maxlength="13" required autocomplete="tel"></label>
+      <label>電話番号<input name="tel" type="tel" inputmode="tel" maxlength="20" required autocomplete="tel"></label>
       <button class="btn navy" id="doSearch">予約を探す</button>
     </form>
     <div id="results"></div>
@@ -554,10 +565,22 @@ const YOU = 'profitgym_you';
 function joinLine(name, tel) {
   if (!BOOT.line || BOOT.bk) return;
   try { localStorage.setItem(YOU, JSON.stringify({ name: name, tel: tel })); } catch (e) {}
-  if (BOOT.lt) run(r => { try {
+  if (!BOOT.lt) return;
+  const end = () => { joining = false; if (!$('doneLog').hidden) logButton(); };
+  joining = true;
+  run(r => { try {
     if (r.key) { localStorage.setItem('profitgym_me', r.key); localStorage.removeItem('profitgym_bk'); localStorage.removeItem('profitgym_t'); }
     else { localStorage.setItem('profitgym_bk', r.bk); localStorage.setItem('profitgym_t', r.trial ? '1' : ''); }
-  } catch (e) {} }, () => {}).lineJoin(BOOT.lt, name, tel);
+  } catch (e) {} end(); }, end).lineJoin(BOOT.lt, name, tel);
+}
+let joining = false;
+function logButton() {
+  let me = '';
+  try { me = (localStorage.getItem('profitgym_me') || '').replace(/[^A-Za-z0-9]/g, ''); } catch (e) {}
+  const a = $('doneLog');
+  a.href = '../?me=' + me + '&in=line';
+  a.style.visibility = me ? '' : 'hidden';
+  a.hidden = !me && !joining;
 }
 function knownYou() { try { const p = JSON.parse(localStorage.getItem(YOU) || 'null'); return p && p.name && p.tel ? p : null; } catch (e) { return null; } }
 const SLOTS = 'profitgym_slots', COPY = 'profitgym_copy';
@@ -604,6 +627,8 @@ function showDone(r, title, who) {
   $('doneLine').hidden = $('doneLineNote').hidden = !!code || !!BOOT.line;
   $('doneMore').hidden = !code && (!fresh || trial);
   $('doneMore').textContent = code ? '続けて予約を入れる' : '別の日も予約する';
+  $('doneLog').hidden = true;
+  if (BOOT.line && fresh && !trial) logButton();
   $('again').textContent = code ? '予約一覧を見る' : '予約画面に戻る';
   $('again').onclick = code ? () => openTab('list') : goHome;
   $('again').hidden = !code && !!BOOT.line && !fresh;
