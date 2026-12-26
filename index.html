@@ -1356,7 +1356,7 @@ function monthHtml(big) {
 }
 function sessionsHtml() {
   let h = '<div class="card"><h3>毎回のメニュー</h3>';
-  if (!D.sessions.length) h += '<p class="muted">' + (STAFF ? 'まだ記録がありません。' : '次のトレーニングから、ここに記録が出ます。') + '</p>';
+  if (!D.sessions.length) h += '<p class="muted">' + (STAFF ? 'まだ記録がありません。' : (D.today < '2027-01-01' ? '1月' : '次') + 'のトレーニングから、ここに記録が出ます。') + '</p>';
   D.sessions.forEach((s, i) => {
     h += '<details class="sess" ' + (i === 0 ? 'open' : '') + '><summary>' + md(s.d) + '（' + wd(s.d) + '）' + (s.title ? '　' + esc(s.title) : '') + '　' + s.items.length + '種目</summary>';
     s.items.forEach(it => { h += '<div class="it"><span>' + esc(exName(it.name)) + (it.pr ? '<span class="new">自己ベスト</span>' : '') + (it.memo ? '<br><span class="muted">' + esc(it.memo) + '</span>' : '') + '</span><span>' + setText(it.sets) + '</span></div>'; });
