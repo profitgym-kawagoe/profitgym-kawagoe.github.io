@@ -102,6 +102,36 @@
   else if (go === 'manage') ahead('bookStart', [bk, go]);
   else { ahead('bookStart', ['', '']); if (bk) ahead('getPrefill', [bk]); }
 })();
+(function () {
+  try {
+    var q = new URLSearchParams(location.search), label = '';
+    if (location.hostname !== 'profitgym-kawagoe.github.io' || q.get('from') === 'check' || !/^(hp|ads)$/.test(q.get('from') || '') || ['bk', 'go', 'in', 'me', 'peek', 't'].some(function (k) { return q.has(k); }) || /bot|crawl|spider/i.test(navigator.userAgent)) return;
+    var keep = new URLSearchParams();
+    ['from', 'gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach(function (k) { if (q.get(k)) keep.set(k, q.get(k).slice(0, 300)); });
+    var clean = location.origin + '/yoyaku/' + (String(keep) ? '?' + keep : ''), sent = false;
+    window.dataLayer = window.dataLayer || [];
+    var gtag = function () { dataLayer.push(arguments); };
+    gtag('set', 'linker', { accept_incoming: true });
+    gtag('js', new Date());
+    gtag('config', 'G-PJNT3VWLE4', { page_location: clean });
+    if (label) gtag('config', 'AW-17847919503', { page_location: clean });
+    window.tellDone = function () {
+      if (sent) return;
+      sent = true;
+      try {
+        gtag('event', 'trial_booked');
+        if (label) gtag('event', 'conversion', { send_to: 'AW-17847919503/' + label, transaction_id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) });
+      } catch (e) {}
+    };
+    var load = function () { setTimeout(function () {
+      var s = document.createElement('script');
+      s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-PJNT3VWLE4';
+      document.head.appendChild(s);
+    }, 1000); };
+    document.addEventListener('DOMContentLoaded', function () { var p = document.getElementById('privacy'); if (p) p.hidden = false; });
+    if (document.readyState === 'complete') load(); else window.addEventListener('load', load);
+  } catch (e) {}
+})();
 </script>
 <style>
   :root{--navy:#1E2D4F;--coral:#F26D50;--cream:#F7F0E6;--beige:#EAD9C3;--line:#e4ddd2;--muted:#6b6b6b;--ok:#2e7d5b}
@@ -287,7 +317,7 @@
     <button class="btn ghost" id="manageBack" type="button">はじめの画面に戻る</button>
   </section>
 </main>
-<footer>PROFIT GYM 川越市駅本店</footer>
+<footer>PROFIT GYM 川越市駅本店<span id="privacy" hidden><br><a href="https://profitgym-kawagoe.com/privacy/" target="_blank" rel="noopener" style="color:inherit">個人情報の扱い</a></span></footer>
 <script>
 const $ = id => document.getElementById(id);
 const staffMode = document.body.dataset.mode === 'staff';
@@ -552,6 +582,7 @@ $('form').onsubmit = ev => {
     joinLine(req.name, req.tel);
     showDone(r);
     track('booked');
+    if (r.trial && window.tellDone) tellDone();
   }, e => {
     back();
     say(e.message, true);
