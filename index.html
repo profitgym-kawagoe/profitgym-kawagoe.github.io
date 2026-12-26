@@ -1177,7 +1177,7 @@ function liftGoalHtml(p) {
   if (!names.length) h += '<p class="muted">まだ目標がありません。種目ごとに「いつか上げたい重さ」を決めると、あとどれくらいかが分かります。</p>';
   names.forEach(n => {
     const b = (D.bests || []).filter(x => normEx(x.name) === normEx(n))[0];
-    const now = b ? b.best : 0, goal = g[n], done = now >= goal;
+    const now = b ? b.best : (D.liftNow || {})[n] || 0, goal = g[n], done = now >= goal;
     const pct = Math.max(4, Math.min(100, Math.round(now / goal * 100)));
     h += '<div class="lg"><div class="lg-h"><b>' + esc(exName(n)) + '</b><span>' + (done ? '<span class="lg-ok">🎉 目標達成</span>' : 'あと <b>' + r1(goal - now) + 'kg</b>') + '</span></div>'
       + '<div class="lg-bar"><i style="width:' + pct + '%' + (done ? ';background:var(--ok)' : '') + '"></i></div>'
@@ -1212,6 +1212,12 @@ function bindLiftGoal(p) {
   }; });
 }
 const est1rm = (kg, reps) => reps && reps >= 2 && reps <= 12 ? Math.round(kg * (1 + reps / 30) * 2) / 2 : null;
+const growRow = g => '<div class="best"><div><div class="n">' + esc(exName(g.n)) + '</div><div class="muted">' + md(g.firstD) + ' → ' + md(g.lastD) + '</div></div>'
+  + '<div class="k"><span class="muted">' + g.first + '→</span>' + g.last + 'kg' + (g.last > g.first ? '<span class="g">+' + r1(g.last - g.first) + '</span>' : '') + '</div></div>';
+function growHtml() {
+  const l = D.grow || [];
+  return l.length ? '<div class="card pr-card"><h3>📈 はじめてからの伸び</h3><p class="muted">はじめの重さ → 最後に記録した重さ</p>' + l.map(growRow).join('') + '</div>' : '';
+}
 function bestsHtml() {
   if (!D.bests.length) return '';
   let h = '<div class="card"><h3>種目ごとの最高重量</h3><p class="muted">はじめの重さ → いちばん重い重さ。推定MAXは「1回だけ上げられる重さ」の目安です。</p>';
@@ -1269,10 +1275,11 @@ function bodyDue() {
   if (nx) nx.setDate(nx.getDate() + BODY_EVERY);
   return { last: last, ago: ago, due: ago === null || ago >= BODY_EVERY - 3, next: nx ? (nx.getMonth() + 1) + '/' + nx.getDate() : '' };
 }
+const gymDays = () => D.gymDays || D.sessions.filter(s => s.by !== 'お客様').map(s => s.d).filter((d, i, a) => a.indexOf(d) === i);
 function gymWeeks() {
   const mon = d => { const x = new Date(d.getTime()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toDateString(); };
   const set = {};
-  D.sessions.filter(s => s.by !== 'お客様').forEach(s => { set[mon(new Date(s.d.replace(/-/g, '/')))] = true; });
+  gymDays().forEach(x => { set[mon(new Date(x.replace(/-/g, '/')))] = true; });
   const d = new Date(D.today.replace(/-/g, '/'));
   if (!set[mon(d)]) d.setDate(d.getDate() - 7);
   let n = 0;
@@ -1281,13 +1288,13 @@ function gymWeeks() {
 }
 const gains = n => (D.bests || []).filter(b => b.best > b.first).slice(0, n);
 function progressHtml() {
-  const wk = gymWeeks(), gs = gains(3), gb = gymBody();
+  const wk = gymWeeks(), gs = D.grow || [], gb = gymBody();
   if (!D.gymCount && !gs.length && gb.length < 2) return '';
   let h = '<div class="card pr-card"><h3>📈 はじめてからの成果</h3><div class="kpis">'
     + '<div class="kpi"><div class="v">' + (D.gymCount || 0) + '<small>回</small></div><div class="s">トレーニング</div></div>'
     + '<div class="kpi"><div class="v">' + wk + '<small>週</small></div><div class="s">つづけて来店</div></div>'
     + '<div class="kpi"><div class="v" style="font-size:16px">' + (D.since ? md(D.since) : '−') + '</div><div class="s">はじめた日</div></div></div>';
-  if (gs.length) h += gs.map(b => '<div class="best"><div class="n">' + esc(exName(b.name)) + '</div><div class="k"><span class="muted">' + b.first + '→</span>' + b.best + 'kg<span class="g">+' + r1(b.best - b.first) + '</span></div></div>').join('');
+  if (gs.length) h += gs.map(growRow).join('');
   const fats = gb.filter(b => b.fat !== null), mus = gb.filter(b => b.muscle !== null), line = [];
   if (fats.length >= 2) line.push('体脂肪率 ' + sign(fats[fats.length - 1].fat - fats[0].fat) + '%');
   if (mus.length >= 2) line.push('筋肉量 ' + sign(mus[mus.length - 1].muscle - mus[0].muscle) + 'kg');
@@ -1310,7 +1317,7 @@ const REPORT_DAYS = 10;
 function ymOf(s) { return s.slice(0, 7); }
 function monthStats(ym) {
   const inM = x => ymOf(x.d) === ym;
-  const gymS = D.sessions.filter(s => s.by !== 'お客様' && inM(s));
+  const gymS = gymDays().filter(d => ymOf(d) === ym);
   const selfS = D.sessions.filter(s => s.by === 'お客様' && inM(s));
   const prs = (D.prs || []).filter(inM);
   const meals = D.records.filter(r => inM(r) && MEALS.some(m => r.meals[m] && (r.meals[m].x || (r.meals[m].ph && r.meals[m].ph.length)))).length;
@@ -1349,7 +1356,7 @@ function monthHtml(big) {
 }
 function sessionsHtml() {
   let h = '<div class="card"><h3>毎回のメニュー</h3>';
-  if (!D.sessions.length) h += '<p class="muted">まだ記録がありません。</p>';
+  if (!D.sessions.length) h += '<p class="muted">' + (STAFF ? 'まだ記録がありません。' : '次のトレーニングから、ここに記録が出ます。') + '</p>';
   D.sessions.forEach((s, i) => {
     h += '<details class="sess" ' + (i === 0 ? 'open' : '') + '><summary>' + md(s.d) + '（' + wd(s.d) + '）' + (s.title ? '　' + esc(s.title) : '') + '　' + s.items.length + '種目</summary>';
     s.items.forEach(it => { h += '<div class="it"><span>' + esc(exName(it.name)) + (it.pr ? '<span class="new">自己ベスト</span>' : '') + (it.memo ? '<br><span class="muted">' + esc(it.memo) + '</span>' : '') + '</span><span>' + setText(it.sets) + '</span></div>'; });
@@ -1448,7 +1455,7 @@ function renderTrain() {
     bindTrainForm('c', () => { sub.train = 'see'; renderTrain(); window.scrollTo(0, 0); });
     return;
   }
-  h += liftGoalHtml('c') + prHtml(30) + bestsHtml() + sessionsHtml() + movesHtml();
+  h += growHtml() + liftGoalHtml('c') + prHtml(30) + sessionsHtml() + movesHtml();
   if (D.homework) h += '<div class="card"><h3>おうちでやるトレーニング</h3><div class="hw">' + esc(D.homework) + '</div></div>';
   $('v-train').innerHTML = h;
   bindSeg('train', renderTrain);
