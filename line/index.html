@@ -199,6 +199,7 @@ var LIFF = '2013301483-ELEc6kdB';
   if (kept && !me) { open(kept); return; }
   if (keptBook && !me && isBook) { openBook(keptBook, read('profitgym_t') === '1'); return; }
   var t = setTimeout(function () { if (me) open(me); else ask(); }, 12000);
+  if (go === 'book') google.script.run.withSuccessHandler(function (r) { put('profitgym_slots', JSON.stringify({ at: Date.now(), r: { opts: r.opts, slots: r.slots } })); }).withFailureHandler(function () {}).bookStart('', '');
   var js = document.createElement('script');
   js.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
   js.onerror = function () { clearTimeout(t); if (me) open(me); else ask(); };
