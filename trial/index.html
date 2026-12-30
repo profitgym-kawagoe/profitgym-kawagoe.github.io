@@ -164,6 +164,7 @@ ahead('bookStart', ['', '']);
   .date.on .w,.date.on .s{color:#fff}
   .times{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .time{padding:12px 0;border-radius:8px;border:1px solid var(--navy);background:#fff;color:var(--navy);font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+  .time.old{opacity:.4;cursor:default}
   .time.on{background:var(--coral);border-color:var(--coral);color:#fff}
   .empty{color:var(--muted);font-size:14px;padding:8px 0}
   .times .empty,.times .btn{grid-column:1/-1}
@@ -411,7 +412,7 @@ function goHome() {
   show('picker');
   loadSlots();
 }
-const KEEP_MS = 2 * 60000, SHOW_MS = 15 * 60000;
+const KEEP_MS = 2 * 60000, SHOW_MS = 15 * 60000, OLD_MS = 7 * 86400000;
 let kept = null;
 let asking = null;
 const daysOf = list => (list || []).map(x => {
@@ -423,11 +424,12 @@ let preAsked = false;
 function gotStart(r, withPre) {
   kept = { at: Date.now(), slots: r.slots, mine: r.mine };
   applyOpts(r.opts);
+  if (!code) try { localStorage.setItem(SLOTS, JSON.stringify({ at: kept.at, r: { opts: r.opts, slots: r.slots } })); } catch (e) {}
   if (withPre) gotPre(r.pre);
 }
-function withSlots(ok, ng) {
+function withSlots(ok, ng, old) {
   const age = kept ? Date.now() - kept.at : Infinity;
-  if (age < SHOW_MS) ok();
+  if (age < SHOW_MS) ok(); else if (old && age < OLD_MS) old();
   if (age < KEEP_MS) return;
   if (age < SHOW_MS) ng = () => {};
   if (asking) { asking.push([ok, ng]); return; }
@@ -445,22 +447,26 @@ function askChange(id) {
   early = { id: id, at: Date.now(), p: p };
   return p;
 }
+const todayIso = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+const oldDays = list => daysOf(list).filter(d => d.iso >= todayIso()).map((d, i) => (d.iso === todayIso() ? Object.assign(d, { slots: [] }) : d));
+let stale = false, tapped = false;
 function loadSlots(message) {
   const id = ++request;
   const want = changing && changeDayIso ? changeDayIso : dayIdx != null && days[dayIdx] ? days[dayIdx].iso : '';
-  days = []; dayIdx = null; picked = null;
+  days = []; dayIdx = null; picked = null; stale = false; tapped = false;
   $('doChange').disabled = true;
   say(message || '', !!message);
   drawWaiting();
-  const ok = r => {
+  const ok = (r, old) => {
     if (id !== request) return;
-    const now = days[dayIdx] ? days[dayIdx].iso : want;
-    if (days.length && JSON.stringify(days) === JSON.stringify(r)) return;
-    days = r;
+    const was = stale;
+    const now = days[dayIdx] && (!was || tapped) ? days[dayIdx].iso : want;
+    if (days.length && !was && JSON.stringify(days) === JSON.stringify(r)) return;
+    days = r; stale = old === true;
     const i = now ? days.findIndex(d => d.iso === now && d.slots.length) : -1;
     dayIdx = i >= 0 ? i : null;
     drawDates();
-    track('slots');
+    if (!stale) track('slots');
     const box = $('dates'), on = box.querySelector('.on'), x = on ? on.offsetLeft - box.offsetLeft : 0;
     if (on && x + on.offsetWidth > box.clientWidth) box.scrollLeft = x - 60;
   };
@@ -474,8 +480,12 @@ function loadSlots(message) {
     if (menuIdx == null) menuIdx = firstMenu();
     drawMenus();
     ok(daysOf(kept.slots[opts.menus[menuIdx].min]));
-  }, fail);
-  setTimeout(() => { if (id === request && $('times').querySelector('.wait')) otherWay(); }, 10000);
+  }, fail, () => {
+    if (id !== request) return;
+    const list = oldDays(kept.slots[opts.menus[menuIdx].min]);
+    if (list.some(d => d.slots.length)) ok(list, true);
+  });
+  setTimeout(() => { if (id === request && (stale || $('times').querySelector('.wait'))) otherWay(); }, 10000);
 }
 function drawWaiting() {
   const box = $('dates'), now = Date.now();
@@ -491,6 +501,7 @@ function drawWaiting() {
   $('times').appendChild(el('div', 'empty wait', '空いている時間を確認しています…'));
 }
 function drawFail(text) {
+  stale = false; $('timeHead').textContent = '時間';
   $('dates').innerHTML = ''; $('times').innerHTML = '';
   $('times').appendChild(el('div', 'empty', text));
   const b = el('button', 'btn navy', 'もう一度読み込む');
@@ -519,7 +530,7 @@ function drawDates() {
     b.appendChild(el('div', 'd', d.date));
     b.appendChild(el('div', 's', d.slots.length ? '○' : '×'));
     b.disabled = !d.slots.length;
-    b.onclick = () => { dayIdx = i; picked = null; drawDates(); drawTimes(); if (!changing) track('day'); };
+    b.onclick = () => { dayIdx = i; picked = null; tapped = true; drawDates(); drawTimes(); if (!changing) track('day'); };
     box.appendChild(b);
   });
   if (dayIdx == null) {
@@ -534,10 +545,11 @@ function drawTimes() {
   const box = $('times');
   box.innerHTML = '';
   const d = days[dayIdx];
-  $('timeHead').textContent = (code ? '時間（' : '2. 時間を押す（') + d.date + '・' + d.week + '）';
+  $('timeHead').textContent = stale ? '最新の空きを確認しています…' : (code ? '時間（' : '2. 時間を押す（') + d.date + '・' + d.week + '）';
   d.slots.forEach(s => {
-    const b = el('button', 'time' + (picked === s.start ? ' on' : ''), s.time);
+    const b = el('button', 'time' + (stale ? ' old' : picked === s.start ? ' on' : ''), s.time);
     b.type = 'button';
+    b.disabled = stale;
     b.onclick = () => {
       picked = s.start;
       if (changing) { drawTimes(); $('doChange').disabled = false; return; }
@@ -641,16 +653,16 @@ const saved = name => { try { return JSON.parse(localStorage.getItem(name) || 'n
 function changed() {
   kept = null; early = null;
   tidy();
-  if (!BOOT.home || BOOT.peek) return;
   try { localStorage.removeItem(SLOTS); } catch (e) {}
+  if (!BOOT.home || BOOT.peek) return;
   run(b => {
     const c = saved(COPY);
     if (c && c.key === BOOT.bk) { c.B = b; try { localStorage.setItem(COPY, JSON.stringify(c)); } catch (e) {} }
   }, () => {}).myBooking(BOOT.bk);
 }
 function slotsFromApp() {
-  const s = saved(SLOTS);
-  if (s && s.r && Date.now() - s.at < SHOW_MS) { applyOpts(s.r.opts); kept = { at: Math.min(s.at, Date.now() - KEEP_MS), slots: s.r.slots }; }
+  const s = saved(SLOTS), age = s && s.r && s.r.slots && s.r.opts ? Date.now() - s.at : -1;
+  if (age >= 0 && age < OLD_MS) { if (age < SHOW_MS) applyOpts(s.r.opts); kept = { at: Math.min(s.at, Date.now() - KEEP_MS), slots: s.r.slots }; }
 }
 function mineFromApp() {
   const c = BOOT.home && !BOOT.peek ? saved(COPY) : null;
@@ -960,7 +972,7 @@ function startCustomer() {
   }
   if (BOOT.go === 'find') { openSearch(); return; }
   if (BOOT.start) { preAsked = true; gotStart(BOOT.start, BOOT.bk); }
-  else if (BOOT.bk && BOOT.home && BOOT.go !== 'manage') slotsFromApp();
+  else if (BOOT.go !== 'manage') slotsFromApp();
   if (!BOOT.bk || BOOT.go !== 'manage') { goHome(); track('open'); return; }
   openSearch();
   if (BOOT.line) $('searchForm').hidden = true;
