@@ -21,7 +21,7 @@
   var NET_BOOK = '通信が途切れたため、受け付けられたか分かりません。「戻る」を押し、「予約の変更・キャンセルはこちら」から、ご予約が入っているかお確かめください。';
   var NET_LINE = '通信が途切れたため、受け付けられたか分かりません。この画面を閉じて、LINEの下のボタン「予約確認・キャンセル」で、お確かめください。';
   var BOOK = ['book', 'changeBooking', 'cancelBooking'];
-  var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan', 'logStep', 'lineJoin']);
+  var SAVE = BOOK.concat(['saveDay', 'uploadPhoto', 'markSeen', 'myBodySave', 'myBodyDelete', 'myTrainSave', 'myLiftGoal', 'myGoalPlan', 'logStep', 'lineJoin', 'noteOn']);
   var early = {}, bye = false;
   function leave(e) { bye = e.type === 'pagehide' || document.hidden; }
   window.addEventListener('pagehide', leave); window.addEventListener('pageshow', leave); document.addEventListener('visibilitychange', leave);
@@ -32,7 +32,7 @@
     var c = window.AbortController ? new AbortController() : null, body = JSON.stringify({ f: f, a: a });
     return new Promise(function (ok, ng) {
       var t = setTimeout(function () { ng(new Error(NET)); if (c) c.abort(); }, ms);
-      fetch(EXEC, { method: 'POST', body: body, credentials: 'omit', keepalive: f === 'logStep' || bye && body.length < 20000, signal: c ? c.signal : undefined })
+      fetch(EXEC, { method: 'POST', body: body, credentials: 'omit', keepalive: f === 'logStep' || f === 'noteOn' || bye && body.length < 20000, signal: c ? c.signal : undefined })
         .then(function (r) { return r.json(); })
         .then(function (x) { clearTimeout(t); if (x && x.late) later(); if (x && 'ok' in x) ok(x); else ng(new Error(NET)); }, function () { clearTimeout(t); ng(new Error(NET)); });
     });
@@ -83,9 +83,16 @@
     s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; s.onload = end; s.onerror = no;
     document.head.appendChild(s);
   };
+  // お店のLINEのミニアプリから開いた時だけ：画面の下に、運営者・お問い合わせ・個人情報の扱いを出す（LINEの決まり。2027-01-02）
+  document.addEventListener('DOMContentLoaded', function () {
+    try { if (!sessionStorage.getItem('profitgym_note')) return; } catch (e) { return; }
+    var f = document.querySelector('footer') || document.body.appendChild(document.createElement('footer'));
+    f.style.cssText = 'text-align:center;font-size:12px;line-height:2;color:#667;padding:16px 10px';
+    f.innerHTML = '運営：PROFIT GYM 川越市駅本店<br><a href="https://line.me/R/ti/p/%40341rsydj" style="color:inherit">お問い合わせ</a>　<a href="https://profitgym-kawagoe.com/privacy/" style="color:inherit">個人情報の扱い</a>';
+  });
   window.ahead = function (f, a) { var p = early[JSON.stringify([f, a])] = read(f, a); p.catch(function () {}); };
 })();
-var LIFF = '2013301483-ELEc6kdB';
+var LIFF = '', MINI = { p: '2013520703-5K9qN8QQ', d: '2013520700-zTQUDkXu', r: '2013520702-lkKkqwpT' };
 </script>
 <style>
   :root{--navy:#1E2D4F;--coral:#F26D50;--cream:#F7F0E6}
@@ -98,6 +105,11 @@ var LIFF = '2013301483-ELEc6kdB';
   .card{background:#fff;border-radius:14px;padding:16px;margin:0 0 14px}
   .card p{margin:0}
   .note{font-size:13px;color:#667;text-align:center}
+  label{display:block;font-weight:700;margin:14px 0 0}
+  input{display:block;width:100%;margin-top:4px;padding:14px 12px;border:1px solid #c9ccd6;border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:18px}
+  button.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px 12px;margin:18px 0 0;font:inherit;font-weight:800;font-size:18px;color:#fff;background:var(--coral)}
+  button.btn:disabled{opacity:.6}
+  #bad{color:#b3261e;font-weight:700;margin:14px 0 0}
   .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .menu a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:112px;background:#fff;color:var(--navy);border-radius:14px;text-decoration:none;text-align:center;font-weight:800}
   .menu small{font-weight:600;font-size:13px}
@@ -122,7 +134,14 @@ var LIFF = '2013301483-ELEc6kdB';
   </section>
   <section id="log" hidden>
     <h1 id="logHead"></h1>
-    <div class="card"><p>会員の方の画面です。はじめの1回だけ、ジムでトレーナーが見せるQRコードを読み取ってください。次からは、押すだけで開きます。</p></div>
+    <form class="card" id="who" hidden>
+      <p>会員の方の画面です。<b>はじめの1回だけ</b>入れてください。次からは、押すだけで開きます。</p>
+      <label>お名前（漢字のフルネーム）<input name="name" autocomplete="name" maxlength="40" required></label>
+      <label>電話番号<input name="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required></label>
+      <p id="bad" role="alert" hidden></p>
+      <button class="btn" id="enter">開く</button>
+    </form>
+    <div class="card" id="qr"><p>会員の方の画面です。はじめの1回だけ、ジムでトレーナーが見せるQRコードを読み取ってください。次からは、押すだけで開きます。</p></div>
     <a class="btn" id="back" href="#">LINEに戻る</a>
   </section>
 </main>
@@ -134,9 +153,15 @@ var LIFF = '2013301483-ELEc6kdB';
   var s = new URLSearchParams(st), get = function (k) { return q.get(k) || s.get(k) || ''; };
   var go = get('go'), me = get('me').replace(/[^A-Za-z0-9]/g, ''), fresh = get('new') === '1';
   if (me.length < 16) me = '';
+  var m = get('m'), mini = /^[pdr]$/.test(m) && window.MINI && MINI[m] || '';
+  if (mini) LIFF = mini;
+  function keepNote(at) { try { if (mini) sessionStorage.setItem('profitgym_note', JSON.stringify({ m: m, at: at })); else sessionStorage.removeItem('profitgym_note'); } catch (e) {} }
+  keepNote('');
+  if (mini && !go && !me) go = 'menu';
   if (!HEAD[go] && go !== 'manage' && go !== 'home' && go !== 'menu') go = me && !go ? 'home' : 'book';
   $('back').onclick = function (e) { e.preventDefault(); closeLine(e.currentTarget); };
-  if (go === 'menu' && !me) { $('wait').hidden = true; $('menu').hidden = false; return; }
+  var menu = go === 'menu' && !me;
+  if (menu) { $('wait').hidden = true; $('menu').hidden = false; if (!mini) return; }
   var moved = false, isBook = go === 'book' || go === 'manage';
   var put = function (k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
   function leave(url) {
@@ -159,28 +184,64 @@ var LIFF = '2013301483-ELEc6kdB';
   function ask() {
     if (moved) return;
     if (isBook) { book(''); return; }
+    var f = $('who'), b = $('enter'), bad = $('bad');
     $('logHead').textContent = HEAD[go] || '会員の方の画面';
     $('wait').hidden = true; $('log').hidden = false;
+    $('who').hidden = !token; $('qr').hidden = !!token;
+    if (!token) return;
+    try { var you = JSON.parse(localStorage.getItem('profitgym_you') || 'null'); if (you && you.name && you.tel) { f.elements.name.value = you.name; f.elements.tel.value = you.tel; } } catch (e) {}
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      if (b.disabled) return;
+      var name = f.elements.name.value.trim(), tel = f.elements.tel.value.trim();
+      if (!name || !tel) return;
+      b.disabled = true; b.textContent = '確かめています…'; bad.hidden = true;
+      google.script.run.withSuccessHandler(function (r) {
+        put('profitgym_you', JSON.stringify({ name: name, tel: tel }));
+        open(r.key);
+      }).withFailureHandler(function (x) {
+        b.disabled = false; b.textContent = '開く';
+        bad.textContent = x.message; bad.hidden = false;
+      }).lineJoin(token, name, tel, true);
+    };
   }
   var read = function (n) { try { return (localStorage.getItem(n) || '').replace(/[^A-Za-z0-9]/g, ''); } catch (e) { return ''; } };
   if (fresh) ['profitgym_you', 'profitgym_me', 'profitgym_bk', 'profitgym_t'].forEach(function (k) { put(k, ''); });
   var kept = read('profitgym_me'), keptBook = read('profitgym_bk');
+  var ready = null;
+  function line_() {
+    return ready = ready || new Promise(function (ok, ng) {
+      var js = document.createElement('script');
+      js.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+      js.onerror = ng;
+      js.onload = function () { liff.init({ liffId: LIFF }).then(function () { if (mini) try { keepNote(liff.getAccessToken() || ''); } catch (e) {} ok(); }).catch(ng); };
+      document.head.appendChild(js);
+    });
+  }
+  function enter() {
   if (!LIFF) { if (me || kept) open(me || kept); else ask(); return; }
   if (kept && !me) { open(kept); return; }
   if (keptBook && !me && isBook) { openBook(keptBook, read('profitgym_t') === '1'); return; }
   var t = setTimeout(function () { if (me) open(me); else ask(); }, 12000);
-  var js = document.createElement('script');
-  js.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
-  js.onerror = function () { clearTimeout(t); if (me) open(me); else ask(); };
-  js.onload = function () {
-    liff.init({ liffId: LIFF }).then(function () {
+  if (go === 'book') google.script.run.withSuccessHandler(function (r) { put('profitgym_slots', JSON.stringify({ at: Date.now(), r: { opts: r.opts, slots: r.slots } })); }).withFailureHandler(function () {}).bookStart('', '');
+    line_().then(function () {
       if (!liff.isLoggedIn()) { if (liff.isInClient()) throw new Error('login'); clearTimeout(t); if (me) open(me); else ask(); return; }
       var id = liff.getIDToken() || '';
       return new Promise(function (ok, ng) { google.script.run.withSuccessHandler(ok).withFailureHandler(ng).lineIn(id, me); })
         .then(function (r) { clearTimeout(t); var k = r && r.key || me; if (k) { open(k); return; } if (r && r.bk && isBook) { openBook(r.bk, r.trial); return; } token = id; ask(); });
     }).catch(function () { clearTimeout(t); if (me) open(me); else ask(); });
-  };
-  document.head.appendChild(js);
+  }
+  if (!mini) { enter(); return; }
+  function start() {
+    var gone = false, next = function () { if (!gone) { gone = true; enter(); } };
+    setTimeout(next, 6000);
+    line_().then(next, next);
+  }
+  if (!menu) { start(); return; }
+  line_().catch(function () {});
+  [].forEach.call(document.querySelectorAll('#menu a[href^="?go="]'), function (a) {
+    a.onclick = function (e) { e.preventDefault(); go = a.getAttribute('href').slice(4); isBook = go === 'book' || go === 'manage'; $('menu').hidden = true; $('wait').hidden = false; start(); };
+  });
 })();
 </script>
 </body>
